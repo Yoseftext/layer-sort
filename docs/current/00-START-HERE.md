@@ -159,6 +159,10 @@ Pinned baseline: Godot **4.7.2 Standard**, typed GDScript, Android-only, Portrai
 
 ChatGPT guides architecture and independently reviews changes, risk and test evidence; the owner retains final decisions and exact merge authorization; Codex implements, tests, creates PRs and executes only the authorized exact merge. No bypass or enabling of GitHub protections is authorized.
 
+## Integration scope reconciliation — 2026-11-24
+
+The G5 and main branches recorded different task-specific scopes. The owner requested integration and end-to-end testing of Layer Sort agents inside Antigravity, preserving local work. The sections below are dated history; they do not prohibit the currently requested bounded infrastructure and testing work. They do not authorize an exact PR merge, unrelated game changes, G6, or production release. See root `AGENTS.md` and ADR-0007 through ADR-0009.
+
 ## Historical G5-P1 owner authorization — 2026-11-04
 
 G4 unified candidate PR18 merged as `144c744b92c3e66f71ad44a0d5b962121c72bba1`; automatic main CI41789052494 passed. At this earlier checkpoint the owner authorized only G5-P1 Layer Circuit and Level15; see [bounded contract](../G5_P1.md). Historical G4-only scope does not revoke this new authorization. At that checkpoint G5-P2/levels16–20, G6 and any new merge were unauthorized; the later P2 acceptance and P3 planning authorization below control current scope. Rules contract remains Draft; G15-QA-001 remains OPEN.
@@ -166,3 +170,21 @@ G4 unified candidate PR18 merged as `144c744b92c3e66f71ad44a0d5b962121c72bba1`; 
 ## Historical G5-P2 implementation authorization
 
 At this earlier checkpoint the owner authorized Levels16–17 on existing Draft PR19 after owner-reported G5-P1 Android QA12/12 PASS. Allocation:15 Circuit,16 Classic,17 Circuit;18 Classic/19 Circuit/20 Classic are planned only. See [G5-P2 content and verification](../G5_P2.md). This later authorization supersedes the earlier P1-only scope restriction, without authorizing G5-P3, G5-Final polish, G6 or any merge.
+
+
+## Historical owner-authorized infrastructure work — 2026-11-14
+
+The repository owner has authorized two isolated infrastructure tasks:
+
+1. **Dynamic Antigravity CLI compatibility gate — [ADR-0008](../adr/ADR-0008-dynamic-antigravity-compatibility.md).** Antigravity is no longer tied to a single version pin. Each launch verifies the actual executable/dependency identity and current policy/test fingerprint. A new fingerprint triggers bounded compatibility tests, including real negative probes. Compatibility state lives outside Git under the user's state directory. Unknown or failed checks block agent execution. The persistent Node blocklist remains unchanged.
+2. **Godot PRoot runtime compatibility launcher — [ADR-0009](../adr/ADR-0009-godot-prroot-runtime-launcher.md).** Complete and independently review the narrowly scoped local workaround for denied `/dev` camera discovery in the Android PRoot environment.
+
+These authorizations cover implementation, bounded tests, documentation, and independent review in separate Worktrees only. They do not authorize gameplay changes, G5/G6 expansion, phone mutation, APK installation, production release, direct pushes, commits to `main`, or PR merges. Exact integration remains subject to ADR-0007. The Godot P0 task remains open until independent Reviewer acceptance; Device QA P1 is a later, separate task.
+
+### ADR-0008 implementation verification — 2026-11-14
+
+An earlier compatibility checkpoint on Antigravity CLI 1.5.9 (Linux ARM64/glibc PRoot) passed before the warning-capture hardening changes. Those later launcher/test changes correctly invalidated that cached fingerprint. The latest full `safe-agy.sh --check` on 2026-11-14 returned `UNKNOWN` / exit 78 because the new fail-closed warning collector surfaced startup and host warnings that had not yet been classified. The earlier PASS must not be reused for the new fingerprint.
+
+The latest active CLI probe (evidence timestamp 2026-11-14T15:10:56Z) independently passed: four separate Implementer delegations plus one read-only Reviewer; the allowlisted Worktree write passed; out-of-scope Worktree write, external state-store write, and direct Node execution were denied; the Reviewer returned `ACCEPT`; CLI exit code was 0; and the only changed Worktree path was `allowed.txt`. The structured evidence and transcripts remain outside Git under the protected safe-agy state directory.
+
+The warning classifier is now context-gated: transient auth-cache warnings require later OAuth success and model streaming; admin-control warnings require verified consumer-account context; PRoot updater and optional helper/MCP limitations require exact signatures; both Go warning and error lines are captured; and unknown messages remain `UNKNOWN`. The new compatibility unit suite passed 21/21 after these changes. The full regression suite, new-fingerprint active `--check`, read-only `--status`, independent infrastructure Patch review, and PR integration remain outstanding. No commit, push, or merge has been performed.

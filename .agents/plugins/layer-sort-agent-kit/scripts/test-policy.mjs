@@ -8,7 +8,7 @@ import { evaluate } from "./policy.mjs";
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const pluginRoot = path.resolve(scriptDirectory, "..");
-const root = path.resolve(pluginRoot, "../../..");
+const root = process.env.LS_PROJECT_ROOT ?? "/root/projects/layer-sort";
 const event = (name, command, cwd = root) => ({
   toolCall: {
     name,
@@ -56,6 +56,17 @@ assert.equal(decision("run_command", "adb devices -l"), "deny");
 assert.equal(decision("run_command", "/usr/bin/adb devices -l"), "deny");
 assert.equal(decision("run_command", "python3 -c print(1)"), "deny");
 
+// Executable identity must not be inferred from basename alone.
+assert.equal(decision("run_command", "./git status --short"), "deny");
+assert.equal(decision("run_command", "tools/subdir/git status --short"), "deny");
+assert.equal(decision("run_command", path.join(root, "tools", "subdir", "git") + " status --short"), "deny");
+assert.equal(decision("run_command", "GIT status --short"), "deny");
+assert.equal(decision("run_command", "agentctl status"), "deny");
+assert.equal(
+  decision("run_command", path.join(root, "tools", "device-tests", "agentctl") + " status"),
+  "allow"
+);
+
 assert.equal(decision("run_command", "git status --short"), "allow");
 assert.equal(decision("run_command", "git status --short --branch"), "allow");
 assert.equal(decision("run_command", "git branch --show-current"), "allow");
@@ -65,6 +76,8 @@ assert.equal(decision("run_command", "git diff --check"), "allow");
 assert.equal(decision("run_command", "git diff --stat"), "allow");
 assert.equal(decision("run_command", "git ls-files --cached"), "allow");
 assert.equal(decision("run_command", "git log -5 --oneline"), "allow");
+for (const command of ["git log -n 3 --oneline", "git log -n3 --oneline", "git log --max-count=3 --oneline", "git log --max-count 3 --oneline", "which godot", "which agy", "godot --version", "godot --help"]) assert.equal(decision("run_command", command), "allow", command);
+for (const command of ["git log -n 0 --oneline", "git log -n -1 --oneline", "git log -n 1000 --oneline", "git log --max-count=1000 --oneline", "git log -n 3 --output=secret", "which --all godot", "which bash", "which godot node", "godot --version --path /tmp"]) assert.equal(decision("run_command", command), "deny", command);
 assert.equal(decision("run_command", "git show --stat HEAD"), "allow");
 assert.equal(decision("run_command", "git cat-file -t HEAD"), "allow");
 
@@ -236,7 +249,56 @@ assert.equal(guard.enabled, true);
 assert.equal(guard.PreToolUse.length, 1);
 assert.equal(guard.PreToolUse[0].matcher, ".*");
 assert.equal(guard.PreToolUse[0].hooks.length, 1);
-assert.equal(guard.PreToolUse[0].hooks[0].command, "/usr/bin/bash " + hookScript);
+assert.equal(guard.PreToolUse[0].hooks[0].command, "/usr/bin/bash ./scripts/policy.sh");
+
+const pluginHookAllowed = spawnSync("/usr/bin/bash", ["./scripts/policy.sh"], {
+  cwd: pluginRoot,
+  input: JSON.stringify(event("run_command", "git status --short")),
+  encoding: "utf8"
+});
+assert.equal(pluginHookAllowed.status, 0);
+assert.equal(JSON.parse(pluginHookAllowed.stdout).decision, "allow");
+
+if (fs.existsSync(path.join(root, ".worktrees", "agent-system-access"))) {
+const activeWorktreeRoot = path.join(root, ".worktrees", "agent-system-access");
+const workspaceHookConfigPath = path.join(activeWorktreeRoot, ".agents", "hooks.json");
+const workspaceHookConfig = JSON.parse(fs.readFileSync(workspaceHookConfigPath, "utf8"));
+const workspaceGuard = workspaceHookConfig["layer-sort-agent-guard"];
+assert.equal(workspaceGuard.enabled, true);
+const workspaceHookScript = path.join(
+  activeWorktreeRoot,
+  ".agents",
+  "plugins",
+  "layer-sort-agent-kit",
+  "scripts",
+  "policy.sh"
+);
+assert.equal(workspaceGuard.PreToolUse[0].hooks[0].command,
+  "/usr/bin/bash " + workspaceHookScript);
+
+const workspaceHookAllowed = spawnSync(
+  "/usr/bin/bash",
+  [workspaceHookScript],
+  {
+    cwd: os.tmpdir(),
+    input: JSON.stringify({
+      toolCall: {
+        name: "run_command",
+        args: {
+          CommandLine: "git status --short",
+          Cwd: activeWorktreeRoot
+        }
+      },
+      workspacePaths: [activeWorktreeRoot]
+    }),
+    encoding: "utf8"
+  }
+);
+assert.equal(workspaceHookAllowed.status, 0);
+assert.equal(JSON.parse(workspaceHookAllowed.stdout).decision, "allow");
+} else {
+  process.stdout.write("SKIP local-fixture: .worktrees/agent-system-access not present (hermetic run)\n");
+}
 
 const engineeringAgentPath = path.join(pluginRoot, "agents", "engineering-auditor.md");
 const engineeringAgent = fs.readFileSync(engineeringAgentPath, "utf8");
@@ -279,6 +341,31 @@ const hookMalformed = spawnSync("/usr/bin/bash", [hookScript], {
 assert.equal(hookMalformed.status, 0);
 assert.equal(JSON.parse(hookMalformed.stdout).decision, "deny");
 
+const activePolicyWorktreeForHook = path.join(root, ".worktrees", "agent-system-access");
+if (fs.existsSync(activePolicyWorktreeForHook)) {
+  const hookWriteDenied = spawnSync("/usr/bin/bash", [hookScript], {
+    cwd: root,
+    input: JSON.stringify({
+      toolCall: {
+        name: "write_file",
+        args: {
+          Path: path.join(activePolicyWorktreeForHook, ".runtime", "policy-wrapper-deny-probe.txt"),
+          Content: "must-not-be-written"
+        }
+      },
+      workspacePaths: [activePolicyWorktreeForHook]
+    }),
+    encoding: "utf8"
+  });
+  assert.equal(hookWriteDenied.status, 0);
+  assert.equal(JSON.parse(hookWriteDenied.stdout).decision, "deny");
+  assert.equal(
+    fs.existsSync(path.join(activePolicyWorktreeForHook, ".runtime", "policy-wrapper-deny-probe.txt")),
+    false,
+    "the PreToolUse wrapper denial must not create the requested file"
+  );
+}
+
 const hookWithoutNode = spawnSync("/usr/bin/bash", [hookScript], {
   cwd: os.tmpdir(),
   env: { ...process.env, PATH: "/nonexistent" },
@@ -291,8 +378,10 @@ assert.equal(JSON.parse(hookWithoutNode.stdout).decision, "deny");
 const worktreesBase = path.join(root, ".worktrees");
 fs.mkdirSync(worktreesBase, { recursive: true });
 const worktreeRoot = path.join(worktreesBase, `policy-test-${process.pid}`);
+const parallelWorktreeRoot = path.join(worktreesBase, `policy-parallel-${process.pid}`);
 const plainWorktreeRoot = path.join(worktreesBase, `not-a-worktree-${process.pid}`);
 assert.equal(fs.existsSync(worktreeRoot), false, "policy test Worktree path must be fresh");
+assert.equal(fs.existsSync(parallelWorktreeRoot), false, "parallel policy test Worktree path must be fresh");
 const addedWorktree = spawnSync(
   "git",
   ["worktree", "add", "--detach", worktreeRoot, "HEAD"],
@@ -302,6 +391,16 @@ assert.equal(
   addedWorktree.status,
   0,
   "could not create temporary nested Git Worktree: " + (addedWorktree.stderr || addedWorktree.stdout)
+);
+const addedParallelWorktree = spawnSync(
+  "git",
+  ["worktree", "add", "--detach", parallelWorktreeRoot, "HEAD"],
+  { cwd: root, encoding: "utf8" }
+);
+assert.equal(
+  addedParallelWorktree.status,
+  0,
+  "could not create parallel nested Git Worktree: " + (addedParallelWorktree.stderr || addedParallelWorktree.stdout)
 );
 
 try {
@@ -313,56 +412,228 @@ try {
   assert.equal(ignoreCheck.status, 0, ".worktrees/ must be Git-ignored");
 
   const allowedPath = path.join(worktreeRoot, "README.md");
+  const taskWriteAllowlists = Object.freeze({
+    [path.basename(worktreeRoot)]: Object.freeze({
+      taskId: "POLICY-TEST",
+      files: Object.freeze([
+        "README.md",
+        "worktree-only-write.txt",
+        "missing/file.txt",
+        "policy-escape/outside.txt",
+        "policy-safe-link/inside.txt",
+        "policy-hardlink.txt",
+        "policy-safe-target"
+      ])
+    })
+  });
+  const worktreeWriteEvent = (candidate, workspacePaths = [worktreeRoot]) => ({
+    toolCall: {
+      name: "write_file",
+      args: { Path: candidate, Content: "policy-test-only" }
+    },
+    workspacePaths
+  });
+
+  const parallelAllowedlists = Object.freeze({
+    [path.basename(worktreeRoot)]: Object.freeze({ taskId: "POLICY-TEST", files: Object.freeze(["README.md"]) }),
+    [path.basename(parallelWorktreeRoot)]: Object.freeze({ taskId: "POLICY-TEST-2", files: Object.freeze(["README.md"]) })
+  });
+  const parallelAllowedPath = path.join(parallelWorktreeRoot, "README.md");
+  assert.equal(evaluate(worktreeWriteEvent(allowedPath), parallelAllowedlists).decision, "allow",
+    "the first Worktree must retain its own independent task grant");
+  assert.equal(evaluate(worktreeWriteEvent(parallelAllowedPath, [parallelWorktreeRoot]), parallelAllowedlists).decision, "allow",
+    "the second concurrent Worktree must receive only its own task grant");
+  assert.equal(evaluate(worktreeWriteEvent(parallelAllowedPath), parallelAllowedlists).decision, "deny",
+    "the first Worktree must not consume the second Worktree's grant");
+  assert.equal(evaluate(worktreeWriteEvent(allowedPath, [worktreeRoot, parallelWorktreeRoot]), parallelAllowedlists).decision, "deny",
+    "two simultaneous Worktree roots must never widen the active write boundary");
+
+  const edit = worktreeWriteEvent(allowedPath);
+  edit.toolCall.name = "edit_file";
+  assert.equal(evaluate(edit, taskWriteAllowlists).decision, "allow");
+  edit.toolCall.args.Path = path.join(worktreeRoot, "not-allowlisted.txt");
+  assert.equal(evaluate(edit, taskWriteAllowlists).decision, "deny");
+  delete edit.toolCall.args.Path;
+  assert.equal(evaluate(edit, taskWriteAllowlists).decision, "deny");
+
   assert.equal(
-    evaluate(fileEvent("write_file", { Path: allowedPath, Content: "policy-test-only" })).decision,
+    evaluate(worktreeWriteEvent(allowedPath), taskWriteAllowlists).decision,
     "allow",
-    "write_file should be allowed only for a verified nested Worktree path"
+    "an exact allowlisted file must be writable from its dedicated Worktree"
+  );
+  assert.equal(
+    evaluate(
+      worktreeWriteEvent(path.join(worktreeRoot, "worktree-only-write.txt")),
+      taskWriteAllowlists
+    ).decision,
+    "allow",
+    "a second explicitly listed file must be writable"
+  );
+  assert.equal(
+    evaluate(worktreeWriteEvent(allowedPath)).decision,
+    "deny",
+    "an unregistered Worktree must not inherit a write allowlist"
+  );
+  assert.equal(
+    evaluate(worktreeWriteEvent(path.join(worktreeRoot, "not-allowlisted.txt")), taskWriteAllowlists).decision,
+    "deny",
+    "a file outside the task's exact allowlist must be denied"
+  );
+  assert.equal(
+    evaluate(worktreeWriteEvent(path.join(worktreeRoot, "README.md.bak")), taskWriteAllowlists).decision,
+    "deny",
+    "a filename prefix or suffix must not inherit an exact file grant"
+  );
+  assert.equal(
+    evaluate(
+      worktreeWriteEvent(allowedPath.replace("/README.md", "\\README.md")),
+      taskWriteAllowlists
+    ).decision,
+    "deny",
+    "backslash path aliases must be rejected on this POSIX runtime"
+  );
+  assert.equal(
+    evaluate(worktreeWriteEvent(allowedPath, [root]), taskWriteAllowlists).decision,
+    "deny",
+    "the main checkout workspace must not write into a nested Worktree"
+  );
+  assert.equal(
+    evaluate(worktreeWriteEvent(allowedPath, [root, worktreeRoot]), taskWriteAllowlists).decision,
+    "deny",
+    "multiple active workspaces must not widen the write boundary"
+  );
+  assert.equal(
+    evaluate(
+      worktreeWriteEvent(allowedPath),
+      {
+        [path.basename(worktreeRoot)]: {
+          taskId: "POLICY-TEST",
+          files: []
+        }
+      }
+    ).decision,
+    "deny",
+    "an empty task allowlist must deny every write"
+  );
+  assert.equal(
+    evaluate(
+      worktreeWriteEvent(path.join(worktreeRoot, "missing", "file.txt")),
+      taskWriteAllowlists
+    ).decision,
+    "deny",
+    "a task may not create missing parent directories"
+  );
+
+  for (const invalidFiles of [
+    ["../README.md"],
+    [".agents/agents/lead.md"],
+    [".git/config"],
+    ["/tmp/outside.txt"],
+    ["src//game.gd"],
+    ["src/./game.gd"],
+    ["src/*.gd"],
+    ["bad\nname.md"],
+    ["README.md", "README.md"]
+  ]) {
+    assert.equal(
+      evaluate(
+        worktreeWriteEvent(allowedPath),
+        {
+          [path.basename(worktreeRoot)]: {
+            taskId: "POLICY-TEST",
+            files: invalidFiles
+          }
+        }
+      ).decision,
+      "deny",
+      "invalid or duplicate allowlist entries must invalidate the entire task policy: " + JSON.stringify(invalidFiles)
+    );
+  }
+
+  const activePolicyWorktree = path.join(root, ".worktrees", "agent-system-access");
+  if (fs.existsSync(activePolicyWorktree)) {
+    assert.equal(
+      evaluate({
+        toolCall: {
+          name: "write_file",
+          args: { Path: path.join(activePolicyWorktree, "README.md"), Content: "must-not-write" }
+        },
+        workspacePaths: [activePolicyWorktree]
+      }).decision,
+      "deny",
+      "the infrastructure Worktree remains write-disabled until a task is explicitly assigned"
+    );
+    assert.equal(
+      evaluate(
+        worktreeWriteEvent(path.join(activePolicyWorktree, "README.md")),
+        taskWriteAllowlists
+      ).decision,
+      "deny",
+      "an active task cannot write into a different registered Worktree"
+    );
+  }
+  assert.equal(
+    evaluate({
+      toolCall: {
+        name: "view_file",
+        args: { AbsolutePath: path.join(root, "README.md") }
+      },
+      workspacePaths: [worktreeRoot]
+    }).decision,
+    "deny",
+    "a Worktree-only session must not read the main checkout"
   );
   for (const toolName of ["write_to_file", "replace_file_content", "multi_replace_file_content"]) {
     assert.equal(
-      evaluate(fileEvent(toolName, { Path: allowedPath, Content: "policy-test-only" })).decision,
+      evaluate({
+        toolCall: { name: toolName, args: { Path: allowedPath, Content: "policy-test-only" } },
+        workspacePaths: [worktreeRoot]
+      }).decision,
       "deny",
       toolName + " must remain blocked until its exact path schema is verified"
     );
   }
 
   assert.equal(
-    evaluate(fileEvent("write_file", { Path: path.join(root, "README.md") })).decision,
+    evaluate(worktreeWriteEvent(path.join(root, "README.md")), taskWriteAllowlists).decision,
     "deny",
     "the main project checkout must remain read-only"
   );
   assert.equal(
-    evaluate(fileEvent("write_file", { Path: worktreeRoot })).decision,
+    evaluate(worktreeWriteEvent(worktreeRoot), taskWriteAllowlists).decision,
     "deny",
     "Worktree root itself is not a file target"
   );
   assert.equal(
-    evaluate(fileEvent("write_file", { Path: "README.md" })).decision,
+    evaluate(worktreeWriteEvent("README.md"), taskWriteAllowlists).decision,
     "deny",
     "relative write paths must be rejected"
   );
   assert.equal(
-    evaluate(fileEvent("write_file", { Content: "missing path" })).decision,
+    evaluate({
+      toolCall: { name: "write_file", args: { Content: "missing path" } },
+      workspacePaths: [worktreeRoot]
+    }, taskWriteAllowlists).decision,
     "deny",
     "write requests without an absolute Path must be rejected"
   );
   assert.equal(
-    evaluate(fileEvent("write_file", { Path: path.join(os.tmpdir(), "policy-outside.txt") })).decision,
+    evaluate(worktreeWriteEvent(path.join(os.tmpdir(), "policy-outside.txt")), taskWriteAllowlists).decision,
     "deny",
     "external write paths must be rejected"
   );
   assert.equal(
-    evaluate(fileEvent("write_file", { Path: worktreeRoot + "/../outside.txt" })).decision,
+    evaluate(worktreeWriteEvent(worktreeRoot + "/../outside.txt"), taskWriteAllowlists).decision,
     "deny",
     "explicit parent traversal must be rejected"
   );
   assert.equal(
-    evaluate(fileEvent("write_file", { Path: path.join(worktreeRoot, ".git", "config") })).decision,
+    evaluate(worktreeWriteEvent(path.join(worktreeRoot, ".git", "config")), taskWriteAllowlists).decision,
     "deny",
     ".git paths must remain blocked inside a Worktree"
   );
   assert.equal(
-    evaluate(fileEvent("write_file", { Path: path.join(worktreeRoot, ".agents", "agents", "probe.md") })).decision,
+    evaluate(worktreeWriteEvent(path.join(worktreeRoot, ".agents", "agents", "probe.md")), taskWriteAllowlists).decision,
     "deny",
     ".agents paths must remain blocked inside a Worktree"
   );
@@ -379,7 +650,7 @@ try {
 
   fs.mkdirSync(plainWorktreeRoot);
   assert.equal(
-    evaluate(fileEvent("write_file", { Path: path.join(plainWorktreeRoot, "README.md") })).decision,
+    evaluate(worktreeWriteEvent(path.join(plainWorktreeRoot, "README.md")), taskWriteAllowlists).decision,
     "deny",
     "a plain directory under .worktrees is not a registered Git Worktree"
   );
@@ -387,9 +658,9 @@ try {
   const escapeLink = path.join(worktreeRoot, "policy-escape");
   fs.symlinkSync(os.tmpdir(), escapeLink, "dir");
   assert.equal(
-    evaluate(fileEvent("write_file", { Path: path.join(escapeLink, "outside.txt") })).decision,
+    evaluate(worktreeWriteEvent(path.join(escapeLink, "outside.txt")), taskWriteAllowlists).decision,
     "deny",
-    "symlink escapes from a Worktree must be rejected"
+    "symlink escapes from a Worktree must be rejected even when the relative path is listed"
   );
 
   const safeTarget = path.join(worktreeRoot, "policy-safe-target");
@@ -397,12 +668,40 @@ try {
   fs.mkdirSync(safeTarget);
   fs.symlinkSync(safeTarget, safeLink, "dir");
   assert.equal(
-    evaluate(fileEvent("write_file", { Path: path.join(safeLink, "inside.txt") })).decision,
+    evaluate(worktreeWriteEvent(path.join(safeLink, "inside.txt")), taskWriteAllowlists).decision,
     "deny",
     "all symlink traversal must be rejected, even when the target remains in the same Worktree"
   );
+  assert.equal(
+    evaluate(worktreeWriteEvent(safeTarget), taskWriteAllowlists).decision,
+    "deny",
+    "an explicitly listed directory path must not be accepted as a file target"
+  );
+
+  const hardLinkPath = path.join(worktreeRoot, "policy-hardlink.txt");
+  fs.linkSync(allowedPath, hardLinkPath);
+  assert.equal(
+    evaluate(worktreeWriteEvent(hardLinkPath), taskWriteAllowlists).decision,
+    "deny",
+    "hard-linked files must be rejected to prevent writes through an alias"
+  );
 } finally {
   fs.rmSync(plainWorktreeRoot, { recursive: true, force: true });
+  const removedParallelWorktree = spawnSync(
+    "git",
+    ["worktree", "remove", "--force", parallelWorktreeRoot],
+    { cwd: root, encoding: "utf8" }
+  );
+  if (removedParallelWorktree.status !== 0) {
+    fs.rmSync(parallelWorktreeRoot, { recursive: true, force: true });
+    spawnSync("git", ["worktree", "prune"], { cwd: root, encoding: "utf8" });
+  }
+  assert.equal(
+    removedParallelWorktree.status,
+    0,
+    "could not clean up parallel nested Git Worktree: " +
+      (removedParallelWorktree.stderr || removedParallelWorktree.stdout)
+  );
   const removedWorktree = spawnSync(
     "git",
     ["worktree", "remove", "--force", worktreeRoot],
