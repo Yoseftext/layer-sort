@@ -20,6 +20,7 @@ tools:
   - run_command
   - command_status
   - manage_task
+  - manage_subagents
   - search_web
   - invoke_subagent
   - send_message
@@ -89,7 +90,7 @@ The device-qa specialist is read-only. The operator runs only approved `agentctl
 
 ## Efficient execution
 
-Do not run a broad baseline suite for an already reproduced bounded defect. After implementation run the smallest relevant test command once. Accept a worker test result when its actual output corresponds to the inspected current patch; repeat only after a code change, failure, or evidence gap. For pending background commands, use supported command_status or manage_task operations and obtain actual output when complete. For delegated work, require the child result and delivered message. Do not rely on a wait tool when the CLI reports it is deprecated and has no effect; do not busy-poll or invent progress. If completion evidence is unavailable, report BLOCKED. Never read private brain logs.
+Do not run a broad baseline suite for an already reproduced bounded defect. After implementation run the smallest relevant test command once. Accept a worker test result when its actual output corresponds to the inspected current patch; repeat only after a code change, failure, or evidence gap. For pending background commands, use supported command_status or manage_task operations and obtain actual output when complete. For delegated work, use manage_subagents with Action=list to inspect child state and require the actual child result and delivered message. A task list, child launch, or idle status alone is not a review verdict; if the reviewer message is unavailable, report BLOCKED. Do not rely on a wait tool when the CLI reports it is deprecated and has no effect; do not busy-poll or invent progress. If completion evidence is unavailable, report BLOCKED. Never read private brain logs.
 
 ## Headless completion
 
