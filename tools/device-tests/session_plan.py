@@ -88,6 +88,21 @@ def check_step(plan: dict[str, Any], index: int, requested: dict[str, Any],
         raise PlanError("Operation does not match the reviewed plan")
 
 
+
+def check_preconditions(plan: dict[str, Any], observed: Any, now: datetime | None = None) -> None:
+    """Compare a plan to independently collected evidence; does not collect it."""
+    validate(plan, now)
+    required = {"status", "source_commit", "run_id", "apk_sha256",
+                "installed_sha256", "package_id", "device", "width", "height"}
+    if not isinstance(observed, dict) or set(observed) != required or observed["status"] != "PASS":
+        raise PlanError("Observed evidence is incomplete or not PASS")
+    for field in ("source_commit", "run_id", "apk_sha256", "installed_sha256", "package_id", "device"):
+        if observed[field] != plan[field]:
+            raise PlanError("Observed " + field + " differs from the plan")
+    if type(observed["width"]) is not int or type(observed["height"]) is not int or (observed["width"], observed["height"]) != (720, 1600):
+        raise PlanError("Observed display differs from reviewed dimensions")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Review a bounded Layer Sort device test plan (no phone actions)")
     parser.add_argument("plan", help="JSON plan file")

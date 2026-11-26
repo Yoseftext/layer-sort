@@ -41,6 +41,21 @@ class SessionPlanTests(unittest.TestCase):
         with self.assertRaises(module.PlanError):
             module.check_step(self.plan, 1, {"action": "tap", "x": True, "y": 800}, digest, self.now)
 
+    def test_verified_live_evidence_must_match_every_planned_identity(self):
+        observed = {key: copy.deepcopy(self.plan[key]) for key in (
+            "source_commit", "run_id", "apk_sha256", "installed_sha256", "package_id", "device")}
+        observed.update(status="PASS", width=720, height=1600)
+        module.check_preconditions(self.plan, observed, self.now)
+        for change in ({"status": "UNKNOWN"}, {"installed_sha256": "c"*64},
+                       {"run_id": "124"}, {"width": 1080},
+                       {"device": dict(module.DEVICE, model="another")}):
+            with self.subTest(change=change), self.assertRaises(module.PlanError):
+                module.check_preconditions(self.plan, observed | change, self.now)
+        incomplete = dict(observed)
+        del incomplete["height"]
+        with self.assertRaises(module.PlanError):
+            module.check_preconditions(self.plan, incomplete, self.now)
+
     def test_expiry_and_device_mismatch_rejected(self):
         for change in ({"expires_at": (self.now - timedelta(seconds=1)).isoformat()},
                        {"expires_at": (self.now + timedelta(hours=3)).isoformat()},
