@@ -75,7 +75,16 @@ def check_step(plan: dict[str, Any], index: int, requested: dict[str, Any],
     validate(plan, now)
     if not isinstance(expected_hash, str) or not HEX64.fullmatch(expected_hash) or plan_hash(plan) != expected_hash:
         raise PlanError("Plan does not match the separately approved hash")
-    if type(index) is not int or not 0 <= index < len(plan["operations"]) or requested != plan["operations"][index]:
+    if type(index) is not int or not 0 <= index < len(plan["operations"]):
+        raise PlanError("Operation index is invalid")
+    # Python equates True and 1; compare JSON encodings so a boolean cannot
+    # masquerade as a reviewed integer coordinate.
+    try:
+        actual = json.dumps(requested, sort_keys=True, separators=(",", ":"), allow_nan=False)
+        expected = json.dumps(plan["operations"][index], sort_keys=True, separators=(",", ":"), allow_nan=False)
+    except (TypeError, ValueError):
+        raise PlanError("Invalid requested operation") from None
+    if actual != expected:
         raise PlanError("Operation does not match the reviewed plan")
 
 

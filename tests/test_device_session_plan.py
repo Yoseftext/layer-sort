@@ -35,6 +35,12 @@ class SessionPlanTests(unittest.TestCase):
         with self.assertRaises(module.PlanError):
             module.check_step(changed, 1, changed["operations"][1], digest, self.now)
 
+    def test_boolean_cannot_match_integer_coordinate(self):
+        self.plan["operations"][1]["x"] = 1
+        digest = module.plan_hash(self.plan)
+        with self.assertRaises(module.PlanError):
+            module.check_step(self.plan, 1, {"action": "tap", "x": True, "y": 800}, digest, self.now)
+
     def test_expiry_and_device_mismatch_rejected(self):
         for change in ({"expires_at": (self.now - timedelta(seconds=1)).isoformat()},
                        {"expires_at": (self.now + timedelta(hours=3)).isoformat()},
