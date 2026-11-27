@@ -100,6 +100,9 @@ class PlayTests(unittest.TestCase):
             result = play.move(self.pin,self.cap,115,800,485,800)
             self.assertEqual(result["status"],"PASS")
             self.assertFalse(result["game_response_verified"])
+            timings = result["timing_ms"]
+            self.assertTrue(all(timings[name] >= 0 for name in ("preflight", "source_dispatch", "destination_dispatch", "total")))
+            self.assertGreaterEqual(timings["total"], sum(timings[name] for name in ("preflight", "source_dispatch", "destination_dispatch")))
             self.assertEqual([c["action"] for c in self.calls],["launch","tap","tap"])
             self.assertEqual(play.read_state(self.pin,self.cap)["tap_count"],2)
 

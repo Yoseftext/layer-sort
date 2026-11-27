@@ -168,6 +168,7 @@ def tap(pin: Path, cap: dict[str, str], x: int, y: int) -> dict[str, Any]:
 
 def move(pin: Path, cap: dict[str, str], x1: int, y1: int, x2: int, y2: int) -> dict[str, Any]:
     """Dispatch one source/destination pair under one lock; verify game state separately."""
+    started_ns = time.monotonic_ns()
     coords = (x1, y1, x2, y2)
     if any(type(n) is not int for n in coords) or not (0 <= x1 < 720 and 0 <= x2 < 720 and 0 <= y1 < 1600 and 0 <= y2 < 1600):
         raise PlayError("Invalid move coordinates")
@@ -182,7 +183,9 @@ def move(pin: Path, cap: dict[str, str], x1: int, y1: int, x2: int, y2: int) -> 
         state["tap_count"] += 2
         write_state(pin, state)
         try:
+            dispatch_started_ns = time.monotonic_ns()
             first = session_dispatch.dispatch_locked({"action":"tap","x":x1,"y":y1}, expected_serial=serial)
+            first_finished_ns = time.monotonic_ns()
             if first["status"] != "PASS":
                 state["phase"] = "BLOCKED"
                 write_state(pin, state)
@@ -192,10 +195,16 @@ def move(pin: Path, cap: dict[str, str], x1: int, y1: int, x2: int, y2: int) -> 
                 state["phase"] = "BLOCKED"
                 write_state(pin, state)
                 return {"action":"game-move","status":"UNKNOWN","reason":"Destination tap not confirmed; do not retry"}
+            second_finished_ns = time.monotonic_ns()
             state["inflight"] = False
             write_state(pin, state)
             return {"action":"game-move","status":"PASS","tap_count":state["tap_count"],
-                    "input_dispatched":True,"game_response_verified":False}
+                    "input_dispatched":True,"game_response_verified":False,
+                    "timing_ms": {"preflight": (dispatch_started_ns - started_ns) / 1e6,
+                                  "source_dispatch": (first_finished_ns - dispatch_started_ns) / 1e6,
+                                  "destination_dispatch": (second_finished_ns - first_finished_ns) / 1e6,
+                                  "total": (time.monotonic_ns() - started_ns) / 1e6},
+                    "timing_scope": "host command durations, not verified game movement"}
         except Exception:
             state["phase"] = "BLOCKED"
             write_state(pin, state)
