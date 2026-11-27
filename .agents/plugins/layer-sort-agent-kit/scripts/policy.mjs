@@ -990,7 +990,8 @@ function evaluateRunCommand(payload, taskWriteAllowlists) {
     const expected = path.resolve(roots[0], "tools/device-tests/agentctl");
     const actual = path.resolve(cwd, tokens[0]);
     const actions = new Set(["status", "battery", "thermal", "performance-check", "screenshot", "logcat", "inspect-installed"]);
-    const readOnlyDeviceAction = commandArgs.length === 1 && actions.has(commandArgs[0]);
+    const readOnlyDeviceAction = commandArgs.length === 1 &&
+      (actions.has(commandArgs[0]) || commandArgs[0] === "--help" || commandArgs[0] === "help");
     const fetchBuild = commandArgs.length === 5 && commandArgs[0] === "fetch-build" &&
       commandArgs[1] === "--run-id" && /^[1-9][0-9]{0,19}$/.test(commandArgs[2]) &&
       commandArgs[3] === "--commit" && /^[0-9a-f]{40}$/.test(commandArgs[4]);

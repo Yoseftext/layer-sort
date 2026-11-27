@@ -44,6 +44,9 @@ for (const toolName of [
   assert.equal(decision(toolName), "deny", toolName + " must remain blocked");
 }
 
+assert.equal(decision("run_command", "tools/device-tests/agentctl --help"), "allow");
+assert.equal(decision("run_command", "tools/device-tests/agentctl help"), "allow");
+assert.equal(decision("run_command", "tools/device-tests/agentctl help tap"), "deny");
 assert.equal(decision("run_command", "tools/device-tests/agentctl status"), "allow");
 assert.equal(decision("run_command", "tools/device-tests/agentctl battery"), "allow");
 assert.equal(decision("run_command", "tools/device-tests/agentctl thermal"), "allow");

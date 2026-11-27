@@ -4,6 +4,20 @@
 set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+if [[ "$#" -eq 1 && ( "$1" == "--help" || "$1" == "help" ) ]]; then
+  cat <<'HELP'
+Layer Sort device QA (scoped commands):
+  status | battery | thermal | performance-check | inspect-installed
+  screenshot | logcat
+  fetch-build --run-id RUN --commit SHA
+  game-open | game-capture | game-finish
+  game-tap X Y | game-move X1 Y1 X2 Y2
+Game operations require a prepared play-session grant. A sent tap or move does
+not prove an in-game change. Stop on UNKNOWN. Do not retry uncertain input.
+Use this exact path: tools/device-tests/agentctl
+HELP
+  exit 0
+fi
 if [[ "${1:-}" == game-open || "${1:-}" == game-capture || "${1:-}" == game-tap || "${1:-}" == game-move || "${1:-}" == game-finish ]]; then
   exec /usr/bin/python3 "$ROOT/tools/device-tests/session_play.py" "$@"
 fi
