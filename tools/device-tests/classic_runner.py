@@ -58,6 +58,8 @@ def run(plan: dict[str, Any], observe: Callable[[], dict[str, Any]],
             any(not isinstance(t, list) or any(type(x) is not int for x in t) for t in board) or
             board != state):
             raise ValueError("Invalid expected checkpoint")
+    if not any(state) or not all(not t or (len(t) == 4 and len(set(t)) == 1) for t in state):
+        raise ValueError("Plan does not end in a completed board")
 
     def verified(expected_board):
         result = observe()
