@@ -124,7 +124,7 @@ def current_device(state: dict[str, Any]) -> str:
     serial = device.connected_serial(require_installed=False)
     if serial != state["serial"]:
         raise PlayError("Device connection changed")
-    device.validate_device(serial)
+    # connected_serial already validates the selected device's properties.
     return serial
 
 

@@ -116,6 +116,16 @@ class PlayTests(unittest.TestCase):
             with self.assertRaises(play.PlayError): play.move(self.pin,self.cap,115,800,485,800)
             self.assertTrue(play.finish(self.pin,self.cap)["input_outcome_unknown"])
 
+    def test_changed_device_stops_before_input(self):
+        from contextlib import ExitStack
+        with ExitStack() as stack:
+            for p in self.patches(): stack.enter_context(p)
+            play.open_game(self.pin, self.cap)
+            with patch.object(play.device, "connected_serial", return_value="different-phone"):
+                with self.assertRaises(play.PlayError):
+                    play.move(self.pin, self.cap, 115, 800, 485, 800)
+            self.assertEqual([c["action"] for c in self.calls], ["launch"])
+
     def test_incorrect_apk_never_launches(self):
         from contextlib import ExitStack
         with ExitStack() as stack:
