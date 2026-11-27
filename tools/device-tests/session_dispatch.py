@@ -44,3 +44,21 @@ def dispatch_locked(step: dict[str, Any], *, expected_serial: str | None = None)
             result.get("status") not in codes or codes[result["status"]] != exit_code):
         raise DispatchError("Device result and exit code do not match")
     return result
+
+
+def dispatch_session_tap_locked(serial: str, x: int, y: int) -> dict[str, Any]:
+    """Dispatch within a verified locked session; not an authorization entrypoint.
+
+    The caller establishes grant, exact serial, device identity and installed
+    build before calling, and records in-flight state before any input.
+    """
+    if not isinstance(serial, str) or not serial or type(x) is not int or type(y) is not int:
+        raise DispatchError("Invalid session tap")
+    if not (0 <= x < 720 and 0 <= y < 1600):
+        raise DispatchError("Session tap outside verified display")
+    if device.screen_size(serial) != (720, 1600):
+        raise DispatchError("Display dimensions changed")
+    if device.focused_package(serial) != device.PACKAGE_ID:
+        raise DispatchError("Game is not foreground")
+    device.adb_call(serial, ["shell", "input", "tap", str(x), str(y)], timeout=8.0)
+    return {"action": "tap", "status": "PASS", "game_response_verified": False}

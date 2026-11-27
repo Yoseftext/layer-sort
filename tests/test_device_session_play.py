@@ -59,7 +59,9 @@ class PlayTests(unittest.TestCase):
                 patch.object(play.install, "installed_apk", return_value={"sha256":"b"*64}),
                 patch.object(play, "grant", return_value=self.cap),
                 patch.object(play.session_capture, "focused_component", side_effect=lambda s: self.focus),
-                patch.object(play.session_dispatch, "dispatch_locked", side_effect=self.dispatcher))
+                patch.object(play.session_dispatch, "dispatch_locked", side_effect=self.dispatcher),
+                patch.object(play.session_dispatch, "dispatch_session_tap_locked",
+                             side_effect=lambda serial, x, y: self.dispatcher({"action":"tap","x":x,"y":y})))
 
     def test_full_session_dispatches_and_restores(self):
         from contextlib import ExitStack
@@ -111,7 +113,7 @@ class PlayTests(unittest.TestCase):
         with ExitStack() as stack:
             for p in self.patches(): stack.enter_context(p)
             play.open_game(self.pin,self.cap)
-            with patch.object(play.session_dispatch,"dispatch_locked",side_effect=[{"status":"PASS"},TimeoutError]):
+            with patch.object(play.session_dispatch,"dispatch_session_tap_locked",side_effect=[{"status":"PASS"},TimeoutError]):
                 with self.assertRaises(TimeoutError): play.move(self.pin,self.cap,115,800,485,800)
             with self.assertRaises(play.PlayError): play.move(self.pin,self.cap,115,800,485,800)
             self.assertTrue(play.finish(self.pin,self.cap)["input_outcome_unknown"])
