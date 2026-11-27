@@ -83,6 +83,12 @@ def read_state(pin: Path, cap: dict[str, str]) -> dict[str, Any]:
 
 
 def open_game(pin: Path, cap: dict[str, str]) -> dict[str, Any]:
+    # Consume this prepared session before any work, including preflight. An
+    # UNKNOWN result must not become a repeated open on the same grant.
+    with (pin / "GAME_OPEN_ATTEMPTED").open("xb") as attempt:
+        attempt.write(b"1")
+        attempt.flush()
+        os.fsync(attempt.fileno())
     with artifact.verified_cached_build(cap["runId"], cap["commit"], cap["apkSha256"]):
         with device.phone_lock(), tempfile.TemporaryDirectory(prefix="layer-sort-play-") as tmp:
             serial = device.connected_serial(require_installed=False)

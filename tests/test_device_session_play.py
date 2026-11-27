@@ -124,6 +124,17 @@ class PlayTests(unittest.TestCase):
                 with self.assertRaises(play.PlayError): play.open_game(self.pin,self.cap)
             self.assertFalse(self.calls)
 
+    def test_unknown_open_preflight_cannot_be_retried_on_same_grant(self):
+        from contextlib import ExitStack
+        with ExitStack() as stack:
+            for p in self.patches(): stack.enter_context(p)
+            with patch.object(play.artifact, "verified_cached_build", side_effect=RuntimeError("cache unavailable")):
+                with self.assertRaises(RuntimeError):
+                    play.open_game(self.pin, self.cap)
+            with self.assertRaises(FileExistsError):
+                play.open_game(self.pin, self.cap)
+            self.assertEqual(self.calls, [])
+
     def test_second_open_does_not_launch_again(self):
         from contextlib import ExitStack
         with ExitStack() as stack:
