@@ -14,7 +14,7 @@ def verify_delta(before: str, after: str, source: int, destination: int, moved: 
         any(type(x) is not int for x in (source, destination, moved)) or
         source < 0 or destination < 0 or source == destination or not 1 <= moved <= 4):
         raise ValueError("Invalid input")
-    if not after.startswith(before) or (before and not before.endswith("\n")):
+    if not before or not after.startswith(before) or not before.endswith("\n"):
         return {"status": "UNKNOWN", "reason": "log buffer continuity not established"}
     events = []
     for line in after[len(before):].splitlines():

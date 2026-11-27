@@ -28,6 +28,7 @@ class MarkerTests(unittest.TestCase):
             with self.subTest(after=after):
                 self.assertEqual(markers.verify_delta(old, after, 0, 2, 2)["status"], "UNKNOWN")
         self.assertEqual(markers.verify_delta("partial", "partial and more", 0, 2, 2)["status"], "UNKNOWN")
+        self.assertEqual(markers.verify_delta("", "LAYER_SORT_G2_MOVE 0 2 2\n", 0, 2, 2)["status"], "UNKNOWN")
 
     def test_bad_inputs_raise(self):
         for args in [(True, 2, 2), (0, 0, 1), (0, 1, 5)]:
