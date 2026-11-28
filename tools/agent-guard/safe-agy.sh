@@ -164,8 +164,26 @@ main() {
 
   state "$W" > "$TMP/before" || fail "before-state collection failed; agent not started"
   BUDGET="$(cat "$TMP/timeout")" || fail "missing session deadline"
-  (cd "$W" && /usr/bin/timeout --kill-after=10s "${BUDGET}s" node "$COMPAT_HELPER" --exec "$W" --settings "$TMP/settings.json" --mode accept-edits "$@")
+  # timeout creates its own process group. Forward interruptions to that group
+  # and wait for it before the EXIT trap restores the phone and revokes access.
+  local RUN_PID=""
+  interrupt_session() {
+    local signal="$1" exit_code="$2"
+    trap - INT TERM
+    if [ -n "$RUN_PID" ]; then
+      kill -s "$signal" -- "-$RUN_PID" 2>/dev/null || kill -s "$signal" "$RUN_PID" 2>/dev/null || true
+      wait "$RUN_PID" 2>/dev/null || true
+    fi
+    exit "$exit_code"
+  }
+  trap 'interrupt_session INT 130' INT
+  trap 'interrupt_session TERM 143' TERM
+  (cd "$W" && exec /usr/bin/timeout --kill-after=10s "${BUDGET}s" node "$COMPAT_HELPER" --exec "$W" --settings "$TMP/settings.json" --mode accept-edits "$@") &
+  RUN_PID=$!
+  wait "$RUN_PID"
   RC=$?
+  RUN_PID=""
+  trap - INT TERM
   node "$RUNTIME_HELPER" verify-cli "$TMP" || fail "pinned CLI changed during execution"
   node "$RUNTIME_HELPER" manifest "$SNAP_DIR" || fail "policy changed during the session"
   finish_phone_session || fail "game session return could not be verified"

@@ -31,14 +31,20 @@ async function main(args) {
   let code = 3;
   let pendingSignal = null;
   let child;
-  const forward = (signal) => { pendingSignal = signal; if (child) child.kill(signal); };
+  const forward = (signal) => {
+    pendingSignal = signal;
+    if (child?.pid) {
+      try { process.kill(-child.pid, signal); }
+      catch (error) { if (error.code !== "ESRCH") throw error; }
+    }
+  };
   process.on("SIGINT", forward);
   process.on("SIGTERM", forward);
   try {
     await taskGrant(pin, path.resolve(worktree));
     child = spawn("/usr/bin/bash", [path.join(dir, "safe-agy.sh"),
-      path.resolve(worktree), "--", ...args.slice(separator + 1)], { stdio: "inherit" });
-    if (pendingSignal) child.kill(pendingSignal);
+      path.resolve(worktree), "--", ...args.slice(separator + 1)], { stdio: "inherit", detached: true });
+    if (pendingSignal) forward(pendingSignal);
     code = await new Promise((resolve) => {
       child.once("error", () => resolve(3));
       child.once("exit", (status, signal) => resolve(status ?? (signal === "SIGINT" ? 130 : 143)));
