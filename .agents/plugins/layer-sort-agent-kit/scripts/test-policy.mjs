@@ -48,6 +48,8 @@ assert.equal(decision("run_command", "tools/device-tests/agentctl --help"), "all
 assert.equal(decision("run_command", "tools/device-tests/agentctl help"), "allow");
 assert.equal(decision("run_command", "tools/device-tests/agentctl help tap"), "deny");
 assert.equal(decision("run_command", "tools/device-tests/agentctl status"), "allow");
+assert.equal(decision("run_command", "tools/device-tests/agentctl resources"), "allow");
+assert.equal(decision("run_command", "tools/device-tests/agentctl resources --max-parallel 16"), "deny");
 assert.equal(decision("run_command", "tools/device-tests/agentctl battery"), "allow");
 assert.equal(decision("run_command", "tools/device-tests/agentctl thermal"), "allow");
 assert.equal(decision("run_command", "tools/device-tests/agentctl performance-check"), "allow");

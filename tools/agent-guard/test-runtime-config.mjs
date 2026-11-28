@@ -97,6 +97,7 @@ test("valid session material is private, complete and derived from the active gr
   assert.deepEqual(settings.trustedWorkspaces, [f.root]);
   assert.ok(settings.permissions.allow.includes("command(tools/device-tests/agentctl --help)"));
   assert.ok(settings.permissions.allow.includes("command(tools/device-tests/agentctl help)"));
+  assert.ok(settings.permissions.allow.includes("command(tools/device-tests/agentctl resources)"));
   assert.ok(settings.permissions.allow.includes("command(tools/device-tests/agentctl inspect-installed)"));
   assert.ok(settings.permissions.allow.includes("command(tools/device-tests/agentctl screenshot)"));
   assert.ok(settings.permissions.allow.includes("command(tools/device-tests/agentctl logcat)"));
