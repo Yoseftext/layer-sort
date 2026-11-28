@@ -7,6 +7,8 @@ activity is restored best-effort; its internal visual state is not verified.
 """
 from __future__ import annotations
 
+import hashlib
+import io
 import json
 import os
 import re
@@ -243,8 +245,9 @@ def classic_batch(pin: Path, cap: dict[str, str], board_text: str, xs_text: str,
     tap_y = (ys[0] + ys[-1]) // 2
     palette = None
     attempted = False
+    last_post_input_png = None
     def observation():
-        nonlocal palette
+        nonlocal palette, last_post_input_png
         with device.phone_lock():
             state = read_state(pin, cap)
             if state["phase"] != "OPEN" or state["inflight"]:
@@ -255,12 +258,16 @@ def classic_batch(pin: Path, cap: dict[str, str], board_text: str, xs_text: str,
             if device.focused_package(serial) != device.PACKAGE_ID:
                 raise PlayError("Game lost focus")
             png = device.adb_call(serial, ["exec-out", "screencap", "-p"], timeout=15.0, binary=True)
+            # Preserve only an observation taken after this move was attempted.
+            if attempted and isinstance(png, bytes) and png.startswith(b"\x89PNG\r\n\x1a\n") and len(png) <= 16 * 1024 * 1024:
+                last_post_input_png = png
         if palette is None:
             palette = classic_visual.calibrate(png, plan["initial_tubes_bottom_to_top"], sample_xs, ys)
         return {"status": "PASS", "tubes_bottom_to_top": classic_visual.observe(png, sample_xs, ys, palette)}
     def dispatch(source, destination):
-        nonlocal attempted
+        nonlocal attempted, last_post_input_png
         attempted = True
+        last_post_input_png = None
         return move(pin, cap, xs[source], tap_y, xs[destination], tap_y)
     started = time.monotonic_ns()
     result = classic_runner.run(plan, observation, dispatch, max_moves=limit)
@@ -271,9 +278,30 @@ def classic_batch(pin: Path, cap: dict[str, str], board_text: str, xs_text: str,
             state["phase"] = "BLOCKED"
             state["inflight"] = True
             write_state(pin, state)
-    return {"action": "game-classic", **result, "planned": len(plan["moves"]),
-            "elapsed_ms": (time.monotonic_ns() - started) / 1e6,
-            "screen_sampling": "calibrated pixel samples; full PNG decoded locally"}
+    output = {"action": "game-classic", **result, "planned": len(plan["moves"]),
+              "elapsed_ms": (time.monotonic_ns() - started) / 1e6,
+              "screen_sampling": "calibrated pixel samples; full PNG decoded locally"}
+    if result["status"] != "PASS" and last_post_input_png is not None:
+        # The exact checkpoint is evidence for review, never proof of a win.
+        try:
+            with device.phone_lock():
+                state = read_state(pin, cap)
+                serial = current_device(state)
+                if grant(pin) != cap or device.focused_package(serial) != device.PACKAGE_ID:
+                    raise PlayError("Cannot verify game foreground for checkpoint evidence")
+                from PIL import Image
+                with Image.open(io.BytesIO(last_post_input_png)) as image:
+                    if image.format != "PNG" or image.size != (720, 1600):
+                        raise PlayError("Checkpoint image is not a supported screen")
+                    image.verify()
+                digest = hashlib.sha256(last_post_input_png).hexdigest()
+                path = device.evidence_directory() / "uncertain-checkpoint.png"
+                path.write_bytes(last_post_input_png)
+                output["checkpoint_evidence"] = {"path": str(path), "sha256": digest,
+                    "visible_export": device.visible_evidence.publish(path, "screenshot", digest)}
+        except Exception:
+            output["checkpoint_evidence"] = {"status": "UNKNOWN", "reason": "Checkpoint evidence could not be saved"}
+    return output
 
 
 def finish(pin: Path, cap: dict[str, str]) -> dict[str, Any]:
