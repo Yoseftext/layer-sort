@@ -1010,6 +1010,11 @@ function evaluateRunCommand(payload, taskWriteAllowlists) {
       /^[0-9a-f]{64}$/.test(grant.devicePlay.apkSha256);
     const play = active === cwd && playGrant && (
       (commandArgs.length === 1 && ["game-open", "game-capture", "game-finish"].includes(commandArgs[0])) ||
+      (commandArgs.length === 6 && commandArgs[0] === "game-classic" &&
+       /^(?:[0-9]{1,4}|x)(?:_(?:[0-9]{1,4}|x)){1,11}$/.test(commandArgs[1]) &&
+       /^[0-9]{1,3}(?:_[0-9]{1,3}){1,11}$/.test(commandArgs[2]) &&
+       /^[0-9]{1,4}(?:_[0-9]{1,4}){3}$/.test(commandArgs[3]) &&
+       /^(?:0|[1-9]|[12][0-9]|3[0-2])$/.test(commandArgs[4]) && /^[1-5]$/.test(commandArgs[5])) ||
       (commandArgs.length === 5 && commandArgs[0] === "game-move" &&
        [commandArgs[1], commandArgs[3]].every(x => /^(0|[1-9][0-9]{0,2})$/.test(x) && Number(x) < 720) &&
        [commandArgs[2], commandArgs[4]].every(y => /^(0|[1-9][0-9]{0,3})$/.test(y) && Number(y) < 1600)) ||

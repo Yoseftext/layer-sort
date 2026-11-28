@@ -41,7 +41,7 @@ Supported commands:
 The wrapper also contains `install-build`, `launch`, `stop`, `tap`, and `swipe`.
 Do not assume those operations are agent-accessible: the active Hook and session
 grant determine the allowed operations. A prepared play-session may expose
-`game-open`, `game-capture`, `game-tap`, `game-move`, and `game-finish` for the
+`game-open`, `game-capture`, `game-tap`, `game-move`, `game-classic`, and `game-finish` for the
 verified build. A capture-restore session is separately scoped. Device mutations
 must stay within the owner's delegated purpose and active grant, with the shared
 lock, foreground and identity checks. A flag or approval label is audit metadata,
@@ -51,6 +51,24 @@ The wrapper does not expose arbitrary shell, arbitrary ADB arguments, package
 selection, uninstall, clear-data, permission changes, global settings, or
 service management. The device specialist may use wrapper commands only if its
 native tool and active policy actually permit them; otherwise report the limit.
+
+## Bounded local Classic run
+
+In an active play-session only, `game-classic BOARD TUBE_X SLOT_Y OFFSET LIMIT`
+executes at most LIMIT (1–5) solver moves without invoking a model between them.
+The owner or agent must first observe the current supported Classic board and
+calibrate exact native-pixel tube centers and layer sample rows (bottom to top).
+`BOARD` uses the same format as `classic-plan`; `TUBE_X` and `SLOT_Y` are
+underscore-separated pixel coordinates, OFFSET is the horizontal sample offset
+from each tube center (0–32 pixels). Example from one 720x1600 layout only:
+`game-classic 0111_100_0 232_360_488 935_851_768_684 14 2`. Never assume this
+example matches another screen. The runner samples PNG pixels locally and stops
+on uncertain colors, state changes, loss of focus, or failed input. An UNKNOWN
+checkpoint after input blocks further play in that session. A PASS with
+`plan_complete: false` verifies only the completed moves, not a level victory;
+a win overlay or other layout change can make the final checkpoint UNKNOWN.
+Pillow is required in `/usr/bin/python3`; if unavailable the command reports
+UNKNOWN before play. This is not visual or touchscreen accuracy validation.
 
 ## Coordinates and gameplay evidence
 

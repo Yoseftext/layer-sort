@@ -28,6 +28,14 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(result["status"], "PASS")
         self.assertEqual(self.calls, [(0,2), (1,0), (1,2)])
 
+    def test_move_limit_returns_verified_partial_plan(self):
+        observations = iter(self.boards[:3])
+        result = runner.run(self.plan, lambda: {"status":"PASS","tubes_bottom_to_top":next(observations)},
+                            lambda a,b: self.calls.append((a,b)) or {"status":"PASS","input_dispatched":True},
+                            pause=lambda _: None, max_moves=2)
+        self.assertEqual((result["status"], result["completed"], result["plan_complete"]), ("PASS",2,False))
+        self.assertEqual(len(self.calls),2)
+
     def test_stops_before_input_on_wrong_initial_state(self):
         result = runner.run(self.plan, lambda: {"status":"PASS","tubes_bottom_to_top":[]},
                             lambda a,b: self.calls.append((a,b)), pause=lambda _: None)

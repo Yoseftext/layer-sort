@@ -13,6 +13,7 @@ Layer Sort device QA (scoped commands):
   fetch-build --run-id RUN --commit SHA
   game-open | game-capture | game-finish
   game-tap X Y | game-move X1 Y1 X2 Y2
+  game-classic BOARD TUBE_X SLOT_Y OFFSET LIMIT
 Game operations require a prepared play-session grant. A sent tap or move does
 not prove an in-game change. Stop on UNKNOWN. Do not retry uncertain input.
 Use this exact path: tools/device-tests/agentctl
@@ -32,7 +33,7 @@ fi
 if [[ "${1:-}" != game-finish ]]; then
   /usr/bin/python3 "$ROOT/tools/device-tests/device_local_check.py" || exit $?
 fi
-if [[ "${1:-}" == game-open || "${1:-}" == game-capture || "${1:-}" == game-tap || "${1:-}" == game-move || "${1:-}" == game-finish ]]; then
+if [[ "${1:-}" == game-open || "${1:-}" == game-capture || "${1:-}" == game-tap || "${1:-}" == game-move || "${1:-}" == game-classic || "${1:-}" == game-finish ]]; then
   exec /usr/bin/python3 "$ROOT/tools/device-tests/session_play.py" "$@"
 fi
 if [[ "${1:-}" == "capture-restore" && "$#" -eq 1 ]]; then

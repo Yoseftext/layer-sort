@@ -12,7 +12,8 @@ from typing import Any, Callable
 
 def run(plan: dict[str, Any], observe: Callable[[], dict[str, Any]],
         move: Callable[[int, int], dict[str, Any]], *,
-        pause: Callable[[float], None] = time.sleep, interval: float = 0.5) -> dict[str, Any]:
+        pause: Callable[[float], None] = time.sleep, interval: float = 0.5,
+        max_moves: int | None = None) -> dict[str, Any]:
     """Execute only after matching the actual board; stop on all uncertainty.
 
     observe returns {"status":"PASS","tubes_bottom_to_top": [...]}; PASS must
@@ -26,6 +27,8 @@ def run(plan: dict[str, Any], observe: Callable[[], dict[str, Any]],
         isinstance(interval, bool) or not isinstance(interval, (int, float)) or
         not 0.5 <= interval <= 5.0):
         raise ValueError("Invalid plan or interval")
+    if max_moves is not None and (type(max_moves) is not int or not 1 <= max_moves <= 30):
+        raise ValueError("Invalid move limit")
     expected = plan.get("initial_tubes_bottom_to_top")
     if not isinstance(expected, list):
         raise ValueError("Missing initial state")
@@ -73,7 +76,7 @@ def run(plan: dict[str, Any], observe: Callable[[], dict[str, Any]],
     try:
         if not verified(expected):
             return {"status": "UNKNOWN", "completed": 0, "reason": "initial observation missing or different"}
-        for step in plan["moves"]:
+        for step in plan["moves"][:max_moves]:
             result = move(step["source"], step["destination"])
             if not isinstance(result, dict) or result.get("status") != "PASS" or result.get("input_dispatched") is not True:
                 return {"status": "UNKNOWN", "completed": completed, "reason": "input outcome uncertain; do not retry"}
@@ -83,4 +86,5 @@ def run(plan: dict[str, Any], observe: Callable[[], dict[str, Any]],
             completed += 1
     except Exception:
         return {"status": "UNKNOWN", "completed": completed, "reason": "execution or observation interrupted; do not retry"}
-    return {"status": "PASS", "completed": completed, "basis": "caller-provided verified observations"}
+    return {"status": "PASS", "completed": completed, "plan_complete": completed == len(plan["moves"]),
+            "basis": "caller-provided verified observations"}

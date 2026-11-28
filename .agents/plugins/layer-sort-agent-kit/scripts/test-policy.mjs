@@ -445,6 +445,17 @@ try {
       ])
     })
   });
+  const deviceScope = { [path.basename(worktreeRoot)]: {
+    taskId: "POLICY-DEVICE-BATCH", files: [],
+    devicePlay: { runId: "1", commit: "a".repeat(40), apkSha256: "b".repeat(64) }
+  } };
+  const batchCommand = "tools/device-tests/agentctl game-classic 0111_100_0 232_360_488 935_851_768_684 14 2";
+  const batchEvent = (cmd) => ({ toolCall: { name: "run_command", args: { CommandLine: cmd, Cwd: worktreeRoot } }, workspacePaths: [worktreeRoot] });
+  assert.equal(evaluate(batchEvent(batchCommand), deviceScope).decision, "allow");
+  assert.equal(evaluate(batchEvent(batchCommand), {}).decision, "deny");
+  for (const bad of [batchCommand + " --force", batchCommand.replace(" 14 2", " 33 2"), batchCommand.replace(" 14 2", " 14 6")]) {
+    assert.equal(evaluate(batchEvent(bad), deviceScope).decision, "deny");
+  }
   const worktreeWriteEvent = (candidate, workspacePaths = [worktreeRoot]) => ({
     toolCall: {
       name: "write_file",

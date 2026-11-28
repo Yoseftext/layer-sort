@@ -21,7 +21,7 @@ STATE = ROOT / ".runtime" / "device-qa" / "local-check"
 TEST_PATTERN = "test_device*.py"
 REQUIRED_TESTS = ("test_device_qa_wrapper.py", "test_device_session_play.py",
                   "test_device_session_dispatch.py", "test_device_session_integration.py",
-                  "test_device_local_check.py")
+                  "test_device_local_check.py", "test_device_classic_batch.py")
 
 
 def fingerprint(root: Path) -> str:

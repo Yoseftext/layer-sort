@@ -219,6 +219,63 @@ def move(pin: Path, cap: dict[str, str], x1: int, y1: int, x2: int, y2: int) -> 
             raise
 
 
+def classic_batch(pin: Path, cap: dict[str, str], board_text: str, xs_text: str,
+                  ys_text: str, offset_text: str, limit_text: str) -> dict[str, Any]:
+    """Run a small Classic plan only while visual checkpoints match."""
+    import classic_plan
+    import classic_runner
+    import classic_visual
+    if not (re.fullmatch(r"[0-9]{1,3}(?:_[0-9]{1,3}){1,11}", xs_text) and
+            re.fullmatch(r"[0-9]{1,4}(?:_[0-9]{1,4}){3}", ys_text) and
+            re.fullmatch(r"0|[1-9]|[12][0-9]|3[0-2]", offset_text) and
+            re.fullmatch(r"[1-5]", limit_text)):
+        raise PlayError("Invalid Classic calibration")
+    board = classic_plan.parse_inline(board_text)
+    xs, ys = [int(x) for x in xs_text.split("_")], [int(y) for y in ys_text.split("_")]
+    offset, limit = int(offset_text), int(limit_text)
+    if (len(xs) != len(board["tubes_bottom_to_top"]) or len(set(xs)) != len(xs) or
+        any(not 1 <= x < 720 - offset - 1 for x in xs) or
+        any(not 1 <= y < 1599 for y in ys) or
+        any(not 25 <= ys[i] - ys[i+1] <= 250 for i in range(3))):
+        raise PlayError("Calibration does not match a supported board")
+    plan = classic_plan.plan(board)
+    sample_xs = [x + offset for x in xs]
+    tap_y = (ys[0] + ys[-1]) // 2
+    palette = None
+    attempted = False
+    def observation():
+        nonlocal palette
+        with device.phone_lock():
+            state = read_state(pin, cap)
+            if state["phase"] != "OPEN" or state["inflight"]:
+                raise PlayError("Session is blocked")
+            serial = current_device(state)
+            if grant(pin) != cap or device.screen_size(serial) != (720, 1600):
+                raise PlayError("Grant or display changed")
+            if device.focused_package(serial) != device.PACKAGE_ID:
+                raise PlayError("Game lost focus")
+            png = device.adb_call(serial, ["exec-out", "screencap", "-p"], timeout=15.0, binary=True)
+        if palette is None:
+            palette = classic_visual.calibrate(png, plan["initial_tubes_bottom_to_top"], sample_xs, ys)
+        return {"status": "PASS", "tubes_bottom_to_top": classic_visual.observe(png, sample_xs, ys, palette)}
+    def dispatch(source, destination):
+        nonlocal attempted
+        attempted = True
+        return move(pin, cap, xs[source], tap_y, xs[destination], tap_y)
+    started = time.monotonic_ns()
+    result = classic_runner.run(plan, observation, dispatch, max_moves=limit)
+    if result["status"] != "PASS" and attempted:
+        # A dispatched pair without a verified checkpoint cannot be retried.
+        with device.phone_lock():
+            state = read_state(pin, cap)
+            state["phase"] = "BLOCKED"
+            state["inflight"] = True
+            write_state(pin, state)
+    return {"action": "game-classic", **result, "planned": len(plan["moves"]),
+            "elapsed_ms": (time.monotonic_ns() - started) / 1e6,
+            "screen_sampling": "calibrated pixel samples; full PNG decoded locally"}
+
+
 def finish(pin: Path, cap: dict[str, str]) -> dict[str, Any]:
     with device.phone_lock():
         state = read_state(pin, cap)
@@ -275,6 +332,8 @@ def main(argv: list[str] | None = None) -> int:
             result = tap(pin, cap, int(args[1]), int(args[2]))
         elif action == "game-move" and len(args) == 5 and all(re.fullmatch(r"0|[1-9][0-9]{0,3}", v) for v in args[1:]):
             result = move(pin, cap, *(int(v) for v in args[1:]))
+        elif action == "game-classic" and len(args) == 6:
+            result = classic_batch(pin, cap, *args[1:])
         elif action in {"game-finish", "game-cleanup"} and len(args) == 1:
             if action == "game-cleanup" and not (pin / "GAME_SESSION.json").exists():
                 result = {"action": action, "status": "PASS", "reason": "No session started"}
