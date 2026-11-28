@@ -288,6 +288,9 @@ export function spawnVerifiedDescriptor(filePath, expected, args, options = {}) 
 
 function walkFiles(root, relative, output) {
   if (relative === path.join("tools", "agent-guard", "README.md")) return;
+  const parts = relative.split(path.sep);
+  // Generated Python bytecode is not launcher source and varies between runs.
+  if (parts[0] === "tools" && parts[1] === "agent-guard" && parts.includes("__pycache__")) return;
   const target = path.join(root, relative);
   const stat = fs.lstatSync(target);
   if (stat.isSymbolicLink()) fail("Policy fingerprint refuses symlinks: " + target, 78);
