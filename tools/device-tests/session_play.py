@@ -183,8 +183,10 @@ def move(pin: Path, cap: dict[str, str], x1: int, y1: int, x2: int, y2: int) -> 
         if state["phase"] != "OPEN" or state["inflight"] or state["tap_count"] + 2 > MAX_TAPS:
             raise PlayError("Session is blocked or its input limit was reached")
         serial = current_device(state)
-        if grant(pin) != cap or device.screen_size(serial) != (720, 1600) or device.focused_package(serial) != device.PACKAGE_ID:
-            raise PlayError("Play session or foreground changed")
+        if grant(pin) != cap or device.screen_size(serial) != (720, 1600):
+            raise PlayError("Play session or display changed")
+        # dispatch_locked rechecks foreground twice immediately before each tap;
+        # avoid a third, redundant window dump at pair preflight.
         state["inflight"] = True
         state["tap_count"] += 2
         write_state(pin, state)

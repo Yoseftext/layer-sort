@@ -126,6 +126,22 @@ class PlayTests(unittest.TestCase):
                     play.move(self.pin, self.cap, 115, 800, 485, 800)
             self.assertEqual([c["action"] for c in self.calls], ["launch"])
 
+    def test_real_dispatcher_rejects_wrong_foreground_before_first_tap(self):
+        from contextlib import ExitStack
+        real_dispatch = play.session_dispatch.dispatch_locked
+        with ExitStack() as stack:
+            for p in self.patches(): stack.enter_context(p)
+            play.open_game(self.pin, self.cap)
+            with (patch.object(play.session_dispatch, "dispatch_locked", side_effect=real_dispatch),
+                  patch.object(play.device, "ensure_game_installed"),
+                  patch.object(play.device, "validate_device", return_value=dict(play.device.EXPECTED_DEVICE)),
+                  patch.object(play.device, "focused_package", return_value="com.example.other"),
+                  patch.object(play.device, "adb_call", return_value="") as adb):
+                result = play.move(self.pin, self.cap, 115, 800, 485, 800)
+            self.assertEqual(result["status"], "UNKNOWN")
+            adb.assert_not_called()
+            self.assertEqual(play.read_state(self.pin, self.cap)["phase"], "BLOCKED")
+
     def test_device_ambiguity_between_taps_blocks_session(self):
         from contextlib import ExitStack
         with ExitStack() as stack:
