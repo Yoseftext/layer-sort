@@ -21,6 +21,25 @@ One-time migration: run agy plugin disable layer-sort-agent-kit. Other global
 plugins are unchanged. The launcher checks the kit is disabled and establishes
 workspace trust for this session only; global CLI settings are never rewritten.
 
+## One-command scoped task
+
+The operator can combine existing preparation and launcher cleanup without
+changing the authority model:
+
+```sh
+node tools/agent-guard/run-task.mjs /absolute/project/.worktrees/task TASK-ID relative/file.gd -- --agent layer-sort-lead --print "Task request"
+```
+
+For a device session replace the file list with the existing exact
+`--play-session RUN COMMIT APK-SHA256` or `--capture-restore RUN COMMIT APK-SHA256`
+arguments. The wrapper passes the scope to `prepare-task.mjs`, runs `safe-agy.sh`,
+and revokes that snapshot on exit or launcher failure. It does not grant the
+lead authority to expand its own scope, bypass platform approvals, change the
+model, or prove device results. On abrupt OS termination, the existing expiry
+and next-task reconciliation remain necessary. Use `tools/device-tests/agentctl
+resources` for on-demand local resource advice; missing sensors and quota are
+reported unknown, and the recommendation is not an autonomous scheduler.
+
 ## Dynamic compatibility gate
 
 The launcher does not pin a single Antigravity version. Before an agent session,
