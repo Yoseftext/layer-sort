@@ -1,0 +1,12 @@
+# Compatibility and device checks — 28 November 2026
+
+Request: avoid re-running the full Antigravity compatibility suite for routine device implementation work, while keeping permission and target changes accountable.
+
+- The existing CLI/host/launcher/policy compatibility cache remains independent. Its policy fingerprint covers all of `device_qa.py`'s Python AST except the body of `read_device_properties`; changes to the target, approval logic, helpers, identity decision, imports, or other code still invalidate the platform result. The Python executable used for AST parsing is included in the host fingerprint. Comments and formatting are ignored in that module.
+- `agentctl` runs a separately fingerprinted local device regression suite on device/test changes and caches success. Missing critical tests, failed checks, an interrupted run, code changes during checks or lock timeout do not yield a new PASS. `game-finish` remains available to attempt cleanup even when the local suite fails; that does not itself prove restoration.
+- The excluded reader supplies the values used for device identity: a reader bug or deliberate manipulation can misrepresent the device without changing the platform fingerprint. Local mocks are not proof of identity; review reader changes and verify on the physical target when needed.
+- Tests simulate device interaction; they do not establish physical gameplay, actual touch accuracy, or OS-level isolation. The local cache is cooperative and not a security boundary against the same OS user.
+- The former platform PASS is not migrated as a new PASS: changing the compatibility implementation itself requires a one-time successful active platform check. No paid services or model lock were introduced.
+- Scope: the specific device property reader and the device scripts outside the platform fingerprint are separated. Changes to `agentctl`, installation/artifact verification, protected device code or platform guard still invalidate the platform fingerprint. Further decoupling should follow evidence; do not claim arbitrary phone changes are already independent.
+- Unit evidence before integration: 31 compatibility tests PASS and 110 local device tests PASS. A read-only `agentctl status` returned PASS on the connected OPPO. It did not test gameplay.
+- Active Antigravity compatibility acceptance and a real gameplay test remain pending until separately verified. Never seed or copy a stale PASS into the new cache.

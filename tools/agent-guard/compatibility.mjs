@@ -302,6 +302,30 @@ function walkFiles(root, relative, output) {
   output.push({ path: relative.split(path.sep).join("/"), sha256: file.sha256, size: file.size });
 }
 
+// Hash the entire device module except the identity-read implementation.
+// Its behavior is covered by the separate device regression gate.
+function deviceAuthorityFingerprint(projectRoot) {
+  const target = path.join(projectRoot, "tools/device-tests/device_qa.py");
+  const stat = fs.lstatSync(target);
+  if (!stat.isFile() || stat.isSymbolicLink() || stat.nlink !== 1) fail("Invalid device authority source", 78);
+  const before = hashOpenFile(target);
+  const code = String.raw`import ast,sys
+source=open(sys.argv[1],encoding="utf-8").read()
+tree=ast.parse(source)
+items=[n for n in tree.body if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef)) and n.name=="read_device_properties"]
+if len(items)!=1: raise SystemExit(2)
+items[0].body=[ast.Pass()]
+print(ast.dump(tree,include_attributes=False))`;
+  const result = spawnSync("/usr/bin/python3", ["-I", "-c", code, target],
+    {encoding:"utf8", timeout:10000, maxBuffer: 4*1024*1024});
+  if (result.error || result.status !== 0 || !result.stdout) fail("Cannot inspect device authority contract", 78);
+  const after = hashOpenFile(target);
+  if (before.sha256 !== after.sha256 || before.dev !== after.dev || before.ino !== after.ino) {
+    fail("Device authority changed while being inspected", 78);
+  }
+  return {path:"tools/device-tests/device_qa.py#except-property-reader", sha256:sha256(result.stdout), size:Buffer.byteLength(result.stdout)};
+}
+
 export function fingerprintPolicy(projectRoot, infraDir = INFRA_DIR) {
   const files = [];
   const required = [
@@ -310,13 +334,13 @@ export function fingerprintPolicy(projectRoot, infraDir = INFRA_DIR) {
     ".agents/plugins/layer-sort-agent-kit/scripts",
     "tools/agent-guard",
     "tools/device-tests/agentctl",
-    "tools/device-tests/device_qa.py",
     "tools/device-tests/artifact_qa.py",
     "tools/device-tests/install_qa.py",
     "tools/device-tests/visible_evidence.py",
     "tools/device-tests/expected-debug-cert.sha256"
   ];
   for (const relative of required) walkFiles(projectRoot, relative, files);
+  files.push(deviceAuthorityFingerprint(projectRoot));
   files.sort((a, b) => a.path.localeCompare(b.path));
   const infraFiles = [];
   walkFiles(infraDir, "tools/agent-guard", infraFiles);
@@ -340,6 +364,7 @@ export function fingerprintHost() {
   const bashTool = toolIdentity("bash");
   const bashAbsoluteTool = toolIdentity("/usr/bin/bash");
   const gitTool = toolIdentity("git");
+  const pythonTool = toolIdentity("/usr/bin/python3");
   const launcherTools = {
     dirname: toolIdentity("dirname"),
     mktemp: toolIdentity("mktemp"),
@@ -370,6 +395,7 @@ export function fingerprintHost() {
     bash: bashTool,
     bashAbsolute: bashAbsoluteTool,
     git: gitTool,
+    python: pythonTool,
     launcherTools,
     lockMode: flockTool.available === false ? "mkdir" : "flock"
   };

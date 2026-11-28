@@ -169,6 +169,9 @@ test("policy fingerprint changes when a policy or test input changes", (t) => {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, "baseline:" + relative);
   }
+  const deviceFile = path.join(project, "tools/device-tests/device_qa.py");
+  const authority = "PACKAGE_ID = 'approved'\ndef helper(): return 1\ndef phone_lock(): pass\ndef require_approval(): pass\ndef _execute_locked(): pass\n";
+  fs.writeFileSync(deviceFile, authority + "def read_device_properties(): return 1\n");
   const infraFile = path.join(infra, "tools/agent-guard/safe-agy.sh");
   fs.mkdirSync(path.dirname(infraFile), { recursive: true });
   fs.writeFileSync(infraFile, "launcher-v1");
@@ -177,6 +180,15 @@ test("policy fingerprint changes when a policy or test input changes", (t) => {
   fs.writeFileSync(path.join(project, ".agents/skills/example.md"), "updated skill guidance");
   fs.writeFileSync(path.join(project, "tools/agent-guard/README.md"), "updated operating guide");
   assert.equal(fingerprintPolicy(project, infra).sha256, first);
+  fs.writeFileSync(deviceFile, authority + "def read_device_properties(): return 2\n");
+  assert.equal(fingerprintPolicy(project, infra).sha256, first, "device implementation has a separate local regression gate");
+  fs.writeFileSync(deviceFile, authority.replace("def require_approval(): pass", "def require_approval(): return 1") + "def read_device_properties(): return 2\n");
+  assert.notEqual(fingerprintPolicy(project, infra).sha256, first, "device authority changes require platform recheck");
+  fs.writeFileSync(deviceFile, authority.replace("approved", "other") + "def read_device_properties(): return 2\n");
+  assert.notEqual(fingerprintPolicy(project, infra).sha256, first, "package target changes require platform recheck");
+  fs.writeFileSync(deviceFile, authority.replace("return 1", "return 3") + "def read_device_properties(): return 2\n");
+  assert.notEqual(fingerprintPolicy(project, infra).sha256, first, "helper changes require platform recheck");
+  fs.writeFileSync(deviceFile, authority + "def read_device_properties(): return 2\n");
   fs.writeFileSync(path.join(project, ".agents/hooks.json"), "changed-hook");
   const second = fingerprintPolicy(project, infra).sha256;
   assert.notEqual(first, second);

@@ -18,6 +18,11 @@ Use this exact path: tools/device-tests/agentctl
 HELP
   exit 0
 fi
+# Always permit cleanup of an existing session, even after a failed local check.
+# The remaining device commands use the cached, change-triggered local suite.
+if [[ "${1:-}" != game-finish ]]; then
+  /usr/bin/python3 "$ROOT/tools/device-tests/device_local_check.py" || exit $?
+fi
 if [[ "${1:-}" == game-open || "${1:-}" == game-capture || "${1:-}" == game-tap || "${1:-}" == game-move || "${1:-}" == game-finish ]]; then
   exec /usr/bin/python3 "$ROOT/tools/device-tests/session_play.py" "$@"
 fi

@@ -153,7 +153,7 @@ def shell_text(serial: str, *args: str, timeout: float = 12.0) -> str:
     return output
 
 
-def validate_device(serial: str) -> dict[str, str]:
+def read_device_properties(serial: str) -> dict[str, str]:
     # One getprop snapshot avoids five ADB round trips without dropping any
     # of the identity checks. Missing or duplicate required fields fail closed.
     names = {
@@ -174,7 +174,11 @@ def validate_device(serial: str) -> dict[str, str]:
             found[key] = value
     if any(key not in found for key in names.values()):
         raise DeviceQaUnknown("Required device properties are unavailable.")
-    properties = {name: found[key] for name, key in names.items()}
+    return {name: found[key] for name, key in names.items()}
+
+
+def validate_device(serial: str) -> dict[str, str]:
+    properties = read_device_properties(serial)
     if any(properties.get(key) != value for key, value in EXPECTED_DEVICE.items()):
         raise DeviceQaFailure("Connected device does not match the approved OPPO target.")
     return properties
