@@ -190,13 +190,13 @@ def move(pin: Path, cap: dict[str, str], x1: int, y1: int, x2: int, y2: int) -> 
         write_state(pin, state)
         try:
             dispatch_started_ns = time.monotonic_ns()
-            first = session_dispatch.dispatch_session_tap_locked(serial, x1, y1)
+            first = session_dispatch.dispatch_locked({"action":"tap","x":x1,"y":y1}, expected_serial=serial)
             first_finished_ns = time.monotonic_ns()
             if first["status"] != "PASS":
                 state["phase"] = "BLOCKED"
                 write_state(pin, state)
                 return {"action":"game-move","status":"UNKNOWN","reason":"Source tap not confirmed; do not retry"}
-            second = session_dispatch.dispatch_session_tap_locked(serial, x2, y2)
+            second = session_dispatch.dispatch_locked({"action":"tap","x":x2,"y":y2}, expected_serial=serial)
             if second["status"] != "PASS":
                 state["phase"] = "BLOCKED"
                 write_state(pin, state)

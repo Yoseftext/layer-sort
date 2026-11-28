@@ -53,7 +53,7 @@ class DeviceQaParsingTests(unittest.TestCase):
                     "approved-serial device product:OP4B80L1\n"
                 )
             if arguments[:2] == ["shell", "getprop"]:
-                return {"emulator-5554": emulator, "approved-serial": approved}[serial][arguments[-1]]
+                return "\n".join(f"[{k}]: [{v}]" for k, v in {"emulator-5554": emulator, "approved-serial": approved}[serial].items())
             if arguments == ["shell", "pm", "path", device_qa.PACKAGE_ID]:
                 return "package:/data/app/layersort/base.apk" if serial == "approved-serial" else ""
             raise AssertionError(f"Unexpected ADB call: {arguments}")
@@ -78,7 +78,7 @@ class DeviceQaParsingTests(unittest.TestCase):
                     "physical-oppo device\n"
                 )
             if arguments[:2] == ["shell", "getprop"]:
-                return approved[arguments[-1]]
+                return "\n".join(f"[{k}]: [{v}]" for k, v in approved.items())
             if arguments == ["shell", "pm", "path", device_qa.PACKAGE_ID]:
                 return "package:/data/app/layersort/base.apk"
             raise AssertionError(f"Unexpected ADB call: {arguments}")
@@ -103,7 +103,7 @@ class DeviceQaParsingTests(unittest.TestCase):
                     "approved-2 device\n"
                 )
             if arguments[:2] == ["shell", "getprop"]:
-                return approved[arguments[-1]]
+                return "\n".join(f"[{k}]: [{v}]" for k, v in approved.items())
             if arguments == ["shell", "pm", "path", device_qa.PACKAGE_ID]:
                 return "package:/data/app/layersort/base.apk"
             raise AssertionError(f"Unexpected ADB call: {arguments}")
@@ -111,6 +111,20 @@ class DeviceQaParsingTests(unittest.TestCase):
         with patch.object(device_qa, "adb_call", side_effect=fake_adb):
             with self.assertRaises(device_qa.DeviceQaUnknown):
                 device_qa.connected_serial()
+
+    def test_device_properties_are_read_once_and_missing_or_duplicate_fails(self) -> None:
+        props = {"ro.product.manufacturer": "OPPO", "ro.product.model": "CPH1937",
+                 "ro.product.device": "OP4B80L1", "ro.build.version.release": "11",
+                 "ro.build.version.sdk": "30"}
+        snapshot = "\n".join(f"[{k}]: [{v}]" for k, v in props.items())
+        with patch.object(device_qa, "shell_text", return_value=snapshot) as shell:
+            self.assertEqual(device_qa.validate_device("phone")["model"], "CPH1937")
+            shell.assert_called_once_with("phone", "getprop")
+        for bad in (snapshot.replace("[ro.product.model]: [CPH1937]", ""),
+                    snapshot + "\n[ro.product.model]: [CPH1937]"):
+            with patch.object(device_qa, "shell_text", return_value=bad):
+                with self.assertRaises(device_qa.DeviceQaUnknown):
+                    device_qa.validate_device("phone")
 
     def test_screen_size_prefers_override(self) -> None:
         self.assertEqual(

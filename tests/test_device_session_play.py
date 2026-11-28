@@ -59,9 +59,7 @@ class PlayTests(unittest.TestCase):
                 patch.object(play.install, "installed_apk", return_value={"sha256":"b"*64}),
                 patch.object(play, "grant", return_value=self.cap),
                 patch.object(play.session_capture, "focused_component", side_effect=lambda s: self.focus),
-                patch.object(play.session_dispatch, "dispatch_locked", side_effect=self.dispatcher),
-                patch.object(play.session_dispatch, "dispatch_session_tap_locked",
-                             side_effect=lambda serial, x, y: self.dispatcher({"action":"tap","x":x,"y":y})))
+                patch.object(play.session_dispatch, "dispatch_locked", side_effect=self.dispatcher))
 
     def test_full_session_dispatches_and_restores(self):
         from contextlib import ExitStack
@@ -113,7 +111,7 @@ class PlayTests(unittest.TestCase):
         with ExitStack() as stack:
             for p in self.patches(): stack.enter_context(p)
             play.open_game(self.pin,self.cap)
-            with patch.object(play.session_dispatch,"dispatch_session_tap_locked",side_effect=[{"status":"PASS"},TimeoutError]):
+            with patch.object(play.session_dispatch,"dispatch_locked",side_effect=[{"status":"PASS"},TimeoutError]):
                 with self.assertRaises(TimeoutError): play.move(self.pin,self.cap,115,800,485,800)
             with self.assertRaises(play.PlayError): play.move(self.pin,self.cap,115,800,485,800)
             self.assertTrue(play.finish(self.pin,self.cap)["input_outcome_unknown"])
@@ -127,6 +125,39 @@ class PlayTests(unittest.TestCase):
                 with self.assertRaises(play.PlayError):
                     play.move(self.pin, self.cap, 115, 800, 485, 800)
             self.assertEqual([c["action"] for c in self.calls], ["launch"])
+
+    def test_device_ambiguity_between_taps_blocks_session(self):
+        from contextlib import ExitStack
+        with ExitStack() as stack:
+            for p in self.patches(): stack.enter_context(p)
+            play.open_game(self.pin, self.cap)
+            first = {"status": "PASS", "action": "tap"}
+            with patch.object(play.session_dispatch, "dispatch_locked", side_effect=[first, play.device.DeviceQaUnknown("multiple targets")]) as dispatcher:
+                with self.assertRaises(play.device.DeviceQaUnknown):
+                    play.move(self.pin, self.cap, 115, 800, 485, 800)
+                self.assertEqual(dispatcher.call_count, 2)
+            state = play.read_state(self.pin, self.cap)
+            self.assertEqual(state["phase"], "BLOCKED")
+            self.assertTrue(state["inflight"])
+            with self.assertRaises(play.PlayError):
+                play.move(self.pin, self.cap, 115, 800, 485, 800)
+
+    def test_real_dispatcher_blocks_second_tap_if_connection_changes(self):
+        from contextlib import ExitStack
+        real_dispatch = play.session_dispatch.dispatch_locked
+        with ExitStack() as stack:
+            for p in self.patches(): stack.enter_context(p)
+            play.open_game(self.pin, self.cap)
+            with (patch.object(play.session_dispatch, "dispatch_locked", side_effect=real_dispatch),
+                  patch.object(play.device, "connected_serial", side_effect=["phone", "phone", "other"]),
+                  patch.object(play.device, "ensure_game_installed"),
+                  patch.object(play.device, "validate_device", return_value=dict(play.device.EXPECTED_DEVICE)),
+                  patch.object(play.device, "adb_call", return_value="") as adb):
+                with self.assertRaises(play.device.DeviceQaUnknown):
+                    play.move(self.pin, self.cap, 115, 800, 485, 800)
+                self.assertEqual(adb.call_count, 1)
+                self.assertEqual(adb.call_args.args[1], ["shell", "input", "tap", "115", "800"])
+            self.assertEqual(play.read_state(self.pin, self.cap)["phase"], "BLOCKED")
 
     def test_incorrect_apk_never_launches(self):
         from contextlib import ExitStack

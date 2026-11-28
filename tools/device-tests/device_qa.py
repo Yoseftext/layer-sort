@@ -154,13 +154,27 @@ def shell_text(serial: str, *args: str, timeout: float = 12.0) -> str:
 
 
 def validate_device(serial: str) -> dict[str, str]:
-    properties = {
-        "manufacturer": shell_text(serial, "getprop", "ro.product.manufacturer"),
-        "model": shell_text(serial, "getprop", "ro.product.model"),
-        "product": shell_text(serial, "getprop", "ro.product.device"),
-        "android_release": shell_text(serial, "getprop", "ro.build.version.release"),
-        "android_api": shell_text(serial, "getprop", "ro.build.version.sdk"),
+    # One getprop snapshot avoids five ADB round trips without dropping any
+    # of the identity checks. Missing or duplicate required fields fail closed.
+    names = {
+        "manufacturer": "ro.product.manufacturer",
+        "model": "ro.product.model",
+        "product": "ro.product.device",
+        "android_release": "ro.build.version.release",
+        "android_api": "ro.build.version.sdk",
     }
+    output = shell_text(serial, "getprop")
+    found: dict[str, str] = {}
+    for line in output.splitlines():
+        match = re.fullmatch(r"\[([^\]]+)\]: \[([^\]]*)\]", line.strip())
+        if match and match.group(1) in names.values():
+            key, value = match.groups()
+            if key in found:
+                raise DeviceQaUnknown("Duplicate device property in ADB response.")
+            found[key] = value
+    if any(key not in found for key in names.values()):
+        raise DeviceQaUnknown("Required device properties are unavailable.")
+    properties = {name: found[key] for name, key in names.items()}
     if any(properties.get(key) != value for key, value in EXPECTED_DEVICE.items()):
         raise DeviceQaFailure("Connected device does not match the approved OPPO target.")
     return properties
