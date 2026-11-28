@@ -51,6 +51,12 @@ selection, uninstall, clear-data, permission changes, global settings, or
 service management. The device specialist may use wrapper commands only if its
 native tool and active policy actually permit them; otherwise report the limit.
 
+## Coordinates and gameplay evidence
+
+- Use the native screenshot width and height and the actual visible tube centers for device input. A resized image preview may use different coordinates: convert back to native pixels before tapping. Verify the current layout; do not carry fixed tube positions between different boards, builds, screen sizes or orientations.
+- After an intended move, verify the board or move counter actually changed before reporting a successful move. Identical before/after screenshots show no observable change; do not report dispatch latency as the time for a successful move. Investigate the selected coordinates and state rather than repeating an uncertain action automatically.
+- `DEVICE_LOCAL_CACHE_HIT` refers to cached local regression checks, not to a device screenshot or a simulated device. Attribute screenshots according to their actual capture source and recorded evidence.
+
 ## Input semantics and thermal readings
 
 - ADB `input tap/swipe` is synthetic input. It measures in-game hit-testing only; it does not measure finger/touchscreen accuracy.
