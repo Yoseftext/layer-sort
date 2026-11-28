@@ -992,6 +992,8 @@ function evaluateRunCommand(payload, taskWriteAllowlists) {
     const actions = new Set(["status", "resources", "battery", "thermal", "performance-check", "screenshot", "logcat", "inspect-installed"]);
     const readOnlyDeviceAction = commandArgs.length === 1 &&
       (actions.has(commandArgs[0]) || commandArgs[0] === "--help" || commandArgs[0] === "help");
+    const classicPlan = commandArgs.length === 2 && commandArgs[0] === "classic-plan" &&
+      /^(?:[0-9]{1,4}|x)(?:_(?:[0-9]{1,4}|x)){1,11}$/.test(commandArgs[1]);
     const fetchBuild = commandArgs.length === 5 && commandArgs[0] === "fetch-build" &&
       commandArgs[1] === "--run-id" && /^[1-9][0-9]{0,19}$/.test(commandArgs[2]) &&
       commandArgs[3] === "--commit" && /^[0-9a-f]{40}$/.test(commandArgs[4]);
@@ -1014,7 +1016,7 @@ function evaluateRunCommand(payload, taskWriteAllowlists) {
       (commandArgs.length === 3 && commandArgs[0] === "game-tap" &&
        /^(0|[1-9][0-9]{0,2})$/.test(commandArgs[1]) && Number(commandArgs[1]) < 720 &&
        /^(0|[1-9][0-9]{0,3})$/.test(commandArgs[2]) && Number(commandArgs[2]) < 1600));
-    return actual === expected && (readOnlyDeviceAction || fetchBuild || capture || play)
+    return actual === expected && (readOnlyDeviceAction || classicPlan || fetchBuild || capture || play)
       ? allow()
       : deny("Only scoped device operations through agentctl are allowed.");
   }

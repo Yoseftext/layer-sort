@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import re
 from pathlib import Path
 import sys
 
@@ -61,14 +62,28 @@ def plan(board, state_budget=30000):
             "states_seen": solved["expanded"], "moves": steps}
 
 
+def parse_inline(value):
+    """Parse bottom-to-top single-digit colors; x represents an empty tube."""
+    if not isinstance(value, str) or not re.fullmatch(r"(?:[0-9]{1,4}|x)(?:_(?:[0-9]{1,4}|x)){1,11}", value):
+        raise ValueError("Invalid inline board")
+    return {"mechanics": [], "capacity": 4, "tubes_bottom_to_top": [
+        [] if tube == "x" else [int(colour) for colour in tube]
+        for tube in value.split("_")
+    ]}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("board", help="JSON board with capacity, mechanics and tubes_bottom_to_top")
+    parser.add_argument("board", help="JSON board path, or inline tubes when --inline is set")
+    parser.add_argument("--inline", action="store_true", help="bottom-to-top digits separated by _, x is empty")
     parser.add_argument("--state-budget", type=int, default=30000)
     args = parser.parse_args()
     try:
-        with open(args.board, encoding="utf-8") as source:
-            result = plan(json.load(source), args.state_budget)
+        if args.inline:
+            result = plan(parse_inline(args.board), args.state_budget)
+        else:
+            with open(args.board, encoding="utf-8") as source:
+                result = plan(json.load(source), args.state_budget)
     except (ValueError, OSError, RuntimeError, RecursionError) as exc:
         print(json.dumps({"status": "UNKNOWN", "execution": "NOT_EXECUTED", "reason": str(exc)}))
         return 2

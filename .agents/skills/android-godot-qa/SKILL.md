@@ -33,6 +33,7 @@ Supported commands:
   access the phone or install the APK. Older build artifacts without a
   provenance manifest are rejected. Use a fresh run for the exact commit.
 - `status`, `resources`, `battery`, `thermal`
+- `classic-plan TUBES` plans a previously observed Classic capacity-4 board offline. Example: `classic-plan 0111_100_0`, digits are color IDs from bottom to top, `_` separates tubes and `x` is empty. The output is a plan only: it does not observe the board, touch the device, or verify any move.
 - `screenshot` only when Layer Sort is verified in the foreground
 - `logcat` filtered to the Layer Sort process PID and selected markers
 - `inspect-installed` reads the fixed debug package state and, when installed, verifies its APK identity

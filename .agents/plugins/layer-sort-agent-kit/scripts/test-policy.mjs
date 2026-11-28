@@ -49,6 +49,8 @@ assert.equal(decision("run_command", "tools/device-tests/agentctl help"), "allow
 assert.equal(decision("run_command", "tools/device-tests/agentctl help tap"), "deny");
 assert.equal(decision("run_command", "tools/device-tests/agentctl status"), "allow");
 assert.equal(decision("run_command", "tools/device-tests/agentctl resources"), "allow");
+assert.equal(decision("run_command", "tools/device-tests/agentctl classic-plan 0111_100_0"), "allow");
+for (const command of ["tools/device-tests/agentctl classic-plan 0111", "tools/device-tests/agentctl classic-plan 0111_100_0 --help", "tools/device-tests/agentctl classic-plan ../file", "tools/device-tests/agentctl classic-plan 01111_x"]) assert.equal(decision("run_command", command), "deny", command);
 assert.equal(decision("run_command", "tools/device-tests/agentctl resources --max-parallel 16"), "deny");
 assert.equal(decision("run_command", "tools/device-tests/agentctl battery"), "allow");
 assert.equal(decision("run_command", "tools/device-tests/agentctl thermal"), "allow");

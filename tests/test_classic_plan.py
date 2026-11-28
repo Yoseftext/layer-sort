@@ -22,6 +22,16 @@ class ClassicPlanTests(unittest.TestCase):
         self.assertEqual(result["moves"][-1]["expected_tubes_bottom_to_top"],
                          [[0, 0, 0, 0], [], [1, 1, 1, 1]])
 
+    def test_inline_board_solves_without_device_and_validates_format(self):
+        board = planner.parse_inline("0111_100_0")
+        self.assertEqual(board["tubes_bottom_to_top"], [[0, 1, 1, 1], [1, 0, 0], [0]])
+        result = planner.plan(board)
+        self.assertEqual((result["moves"][0]["source"], result["moves"][0]["destination"]), (1, 2))
+        self.assertEqual(result["execution"], "NOT_EXECUTED")
+        for value in ("0111", "01111_x", "../file", "01__x", "01_x_", "0_x;adb"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                planner.parse_inline(value)
+
     def test_rejects_mechanics_invalid_state_and_budget(self):
         board = {"capacity": 4, "mechanics": [], "tubes_bottom_to_top": [[0, 0, 1, 1], [1, 1, 0, 0], []]}
         for invalid in (
