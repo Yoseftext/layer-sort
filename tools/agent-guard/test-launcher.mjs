@@ -32,7 +32,7 @@ test("launcher starts a scoped repair only for an eligible incompatibility", () 
     const log = path.join(fixture.base, "repair-call.json");
     const result = fixture.runArgs(["--model", "gemini-user-choice", "-p", "private prompt"], {
       env: { TEST_CLI_VERSION: "unknown", TEST_COMPAT_DIAGNOSIS: diagnosis,
-        TEST_REPAIR_LOG: log, SAFE_AGY_REPAIR_CHILD: child }
+        TEST_REPAIR_LOG: log, SAFE_AGY_REPAIR_CHILD: child, SAFE_AGY_AUTO_REPAIR: "1" }
     });
     assert.equal(result.status, 3, result.stderr);
     assert.equal(fs.existsSync(log), shouldRun);
