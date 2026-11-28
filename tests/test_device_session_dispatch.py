@@ -34,12 +34,21 @@ class DispatchTests(unittest.TestCase):
         self.assertEqual(result["status"], "SKIP")
         self.assertEqual(calls, [])
 
-    def test_foreground_change_before_dispatch_skips_input(self):
+    def test_foreground_change_during_display_query_skips_input(self):
         device = dispatch.device
-        result, calls = self.run_device({"action": "tap", "x": 24, "y": 123},
-                                        focus=[device.PACKAGE_ID, "another.app"])
+        focus = [device.PACKAGE_ID]
+        def changed(_serial):
+            focus[0] = "another.app"
+            return (720, 1600)
+        with (patch.object(device, "connected_serial", return_value="phone"),
+              patch.object(device, "validate_device", return_value=dict(device.EXPECTED_DEVICE)),
+              patch.object(device, "ensure_game_installed"),
+              patch.object(device, "screen_size", side_effect=changed),
+              patch.object(device, "focused_package", side_effect=lambda _: focus[0]),
+              patch.object(device, "adb_call") as adb):
+            result = dispatch.dispatch_locked({"action": "tap", "x": 24, "y": 123})
         self.assertEqual(result["status"], "SKIP")
-        self.assertEqual(calls, [])
+        adb.assert_not_called()
 
     def test_invalid_operations_are_rejected_without_device(self):
         for step in ({"action": "tap", "x": True, "y": 1},

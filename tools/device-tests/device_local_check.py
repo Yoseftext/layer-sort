@@ -99,7 +99,7 @@ def ensure(root: Path = ROOT, state: Path = STATE, check=run_checks, lock_timeou
 def main() -> int:
     try:
         result = ensure()
-        print("DEVICE_LOCAL_" + result + " (mock tests; no physical gameplay verified)", file=sys.stderr)
+        print("DEVICE_LOCAL_" + result + " (local regression checks only; device operation follows separately)", file=sys.stderr)
         return 0
     except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
         print("DEVICE_LOCAL_UNKNOWN: " + str(error), file=sys.stderr)

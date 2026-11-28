@@ -537,8 +537,8 @@ def _execute_locked(args: argparse.Namespace, approval: str | None = None, *, ex
             reason="Force-stop returned but process termination was not verified.",
         )
     if action in {"tap", "swipe"}:
-        if focused_package(serial) != PACKAGE_ID:
-            return emit("SKIP", action, reason="Layer Sort is not verified in foreground.")
+        # The display query is read-only; a single foreground check immediately
+        # before dispatch avoids an earlier redundant window dump.
         width, height = screen_size(serial)
         if action == "tap":
             coordinates = (args.x, args.y)

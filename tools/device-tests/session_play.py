@@ -185,8 +185,8 @@ def move(pin: Path, cap: dict[str, str], x1: int, y1: int, x2: int, y2: int) -> 
         serial = current_device(state)
         if grant(pin) != cap or device.screen_size(serial) != (720, 1600):
             raise PlayError("Play session or display changed")
-        # dispatch_locked rechecks foreground twice immediately before each tap;
-        # avoid a third, redundant window dump at pair preflight.
+        # dispatch_locked checks foreground immediately before each tap;
+        # avoid a redundant window dump at pair preflight.
         state["inflight"] = True
         state["tap_count"] += 2
         write_state(pin, state)
