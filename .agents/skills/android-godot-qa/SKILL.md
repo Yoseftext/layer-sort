@@ -32,16 +32,24 @@ Supported commands:
   the APK and provenance under `.runtime/device-qa/artifacts/`; it does not
   access the phone or install the APK. Older build artifacts without a
   provenance manifest are rejected. Use a fresh run for the exact commit.
-- `status`, `battery`, `thermal`
+- `status`, `resources`, `battery`, `thermal`
 - `screenshot` only when Layer Sort is verified in the foreground
 - `logcat` filtered to the Layer Sort process PID and selected markers
 - `inspect-installed` reads the fixed debug package state and, when installed, verifies its APK identity
 
-The wrapper also contains `install-build`, `launch`, `stop`, `tap`, and `swipe`, but the current Antigravity Hook denies all phone mutations. An operator-run phone session requires exact-patch review, tests, explicit authorization for the candidate and current installed state, and the shared phone lock. The installer revalidates GitHub's archive digest, the APK, the expected certificate and device identity; it refuses a downgrade or different previous hash. The `--owner-approved` flag is a record, not proof of consent. Never claim an install or device test from a mocked test result.
+The wrapper also contains `install-build`, `launch`, `stop`, `tap`, and `swipe`.
+Do not assume those operations are agent-accessible: the active Hook and session
+grant determine the allowed operations. A prepared play-session may expose
+`game-open`, `game-capture`, `game-tap`, `game-move`, and `game-finish` for the
+verified build. A capture-restore session is separately scoped. Device mutations
+must stay within the owner's delegated purpose and active grant, with the shared
+lock, foreground and identity checks. A flag or approval label is audit metadata,
+not proof of authority. Never claim an install or device test from mock results.
 
-The wrapper does not expose arbitrary shell, arbitrary ADB arguments, package selection, uninstall, clear-data, permission changes, global settings, or service management. Unsupported commands must fail closed.
-
-The device-qa specialist is read-only and has no command execution tool. The Lead can execute only Hook-approved wrapper commands; agent phone mutations remain blocked until a reviewed scoped execution path exists. For an operator-run action, `--owner-approved --approval-id <ID>` is audit metadata after explicit approval, not proof of owner identity.
+The wrapper does not expose arbitrary shell, arbitrary ADB arguments, package
+selection, uninstall, clear-data, permission changes, global settings, or
+service management. The device specialist may use wrapper commands only if its
+native tool and active policy actually permit them; otherwise report the limit.
 
 ## Input semantics and thermal readings
 
@@ -51,9 +59,16 @@ The device-qa specialist is read-only and has no command execution tool. The Lea
 - Android thermal status 3 or higher is not ready for performance baseline. Re-measure only after the device has rested.
 - Performance claims must use Godot runtime monitors plus supported Android battery/thermal diagnostics. Do not infer FPS or CPU temperature from unavailable `dumpsys` fields.
 
-## Appium decision
+## Appium and other device tools
 
-Appium 3.8.0, UiAutomator2 8.7.0, Appium Python Client 6.0.8, and Selenium 4.51.0 are present in the environment, but Appium is **Evaluated / Not Approved**. The Appium service was not running during the latest inventory. Do not start it, install drivers, or use it for this project without a new owner decision.
+Appium, UiAutomator2 and an isolated Python client have been observed in this
+environment, but installed or running does not prove a current test works.
+The owner has authorized useful free tools within project scope. Use existing
+Hook-approved session operations; direct Appium is not an approved agent path
+unless an appropriately reviewed and granted adapter exposes it. Before adopting
+one, verify the exact build, device, focus, session lifecycle and measurable
+benefit, and preserve UNKNOWN outcomes. Do not start or alter a global service
+as a routine workaround to a missing agent capability.
 
 ## Evidence
 

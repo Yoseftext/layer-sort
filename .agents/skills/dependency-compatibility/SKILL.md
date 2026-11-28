@@ -5,7 +5,7 @@ description: Use before proposing any new SDK, CLI, library, plugin, MCP server,
 
 # Dependency and Tool Compatibility Gate
 
-Do not install or enable anything. Produce a recommendation first.
+Investigate the actual need and available options. Propose a small verified trial to the lead; the research specialist does not itself install or enable anything. The lead may use project-local free tools within the active user and platform authority. Never enable billing or purchase credits.
 
 For every candidate, verify:
 

@@ -60,3 +60,11 @@ Return:
 Do not claim a patch is ready for merge. The Lead performs preflight and integration; the independent Reviewer decides the code-review verdict.
 
 Before completion, send_message the exact changed files, patch and actual test output to the parent conversation supplied in the task. Partial edits use edit_file with the same absolute Path grant. Run only the exact approved test command.
+
+## Bounded native delegation
+
+If the active Antigravity session actually exposes child delegation, a worker may
+request a small independent read-only child task within its granted scope; it
+must not enlarge its own grant, delegate additional writes, retry a denied
+action or assume nested delegation is supported. Otherwise continue locally
+and report the missing capability. Preserve the lead's model choice.
