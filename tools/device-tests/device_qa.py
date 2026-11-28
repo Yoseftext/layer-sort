@@ -189,16 +189,55 @@ def ensure_game_installed(serial: str) -> None:
         raise DeviceQaFailure("Approved Layer Sort package is not installed.")
 
 
+def parse_focused_component(output: str) -> str | None:
+    """Read one focus record for display 0 from ``dumpsys window displays``.
+
+    The expected Android record has mLayoutSeq, mCurrentFocus and mFocusedApp
+    consecutively, as observed on the target device. Unsupported formats and
+    ambiguous records return None. Focus alone cannot exclude a non-focusable
+    overlay, or prove visibility or that the game handled a tap.
+    """
+    lines = output.splitlines()
+    header = re.compile(r"^  Display: mDisplayId=(\d+)\b")
+    headers = [(i, int(match.group(1))) for i, line in enumerate(lines)
+               if (match := header.match(line))]
+    default = [i for i, display in headers if display == 0]
+    if len(default) != 1:
+        return None
+    start = default[0] + 1
+    end = next((i for i, _ in headers if i >= start), len(lines))
+    # Do not attribute the following display controller or a top-level section
+    # to display 0. No arbitrary line limit can hide a conflicting focus.
+    for i in range(start, end):
+        line = lines[i]
+        if line.strip() and (not line[0].isspace() or
+                             line.startswith("  PinnedStackController")):
+            end = i
+            break
+    section = [line for line in lines[start:end] if line.strip()]
+    focus = [i for i, line in enumerate(section)
+             if "mCurrentFocus=" in line]
+    if len(focus) != 1:
+        return None
+    i = focus[0]
+    if (i == 0 or i + 1 >= len(section) or
+            not re.fullmatch(r"  mLayoutSeq=\d+\s*", section[i - 1]) or
+            not re.match(r"^  mFocusedApp=", section[i + 1])):
+        return None
+    match = re.fullmatch(
+        r"  mCurrentFocus=Window\{[^\s{}]+ u\d+ "
+        r"([A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+/[A-Za-z0-9_.$]+)\}\s*",
+        section[i])
+    return match.group(1) if match else None
+
+
 def parse_focused_package(output: str) -> str | None:
-    for line in output.splitlines():
-        if "mCurrentFocus=" in line or "mFocusedApp=" in line:
-            match = re.search(r"\b([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+)/", line)
-            return match.group(1) if match else None
-    return None
+    component = parse_focused_component(output)
+    return component.split("/", 1)[0] if component else None
 
 
 def focused_package(serial: str) -> str | None:
-    return parse_focused_package(shell_text(serial, "dumpsys", "window"))
+    return parse_focused_package(shell_text(serial, "dumpsys", "window", "displays"))
 
 
 def parse_screen_size(output: str) -> tuple[int, int]:

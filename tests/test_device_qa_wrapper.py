@@ -134,14 +134,49 @@ class DeviceQaParsingTests(unittest.TestCase):
             (720, 1600),
         )
 
-    def test_focus_parser_requires_window_focus_evidence(self) -> None:
-        self.assertEqual(
-            device_qa.parse_focused_package(
-                "mCurrentFocus=Window{abc u0 com.yoseftext.layersort.dev/org.example.Game}"
-            ),
-            "com.yoseftext.layersort.dev",
-        )
-        self.assertIsNone(device_qa.parse_focused_package("no focus data"))
+    def test_focus_parser_selects_default_display(self) -> None:
+        output = ("  Display: mDisplayId=24 stacks=0\n"
+                  "  mLayoutSeq=144\n  mCurrentFocus=null\n  mFocusedApp=null\n"
+                  "  Display: mDisplayId=0 stacks=7\n  init=1\n\n"
+                  "  mLayoutSeq=626852\n"
+                  "  mCurrentFocus=Window{abc u0 com.yoseftext.layersort.dev/org.example.Game}\n"
+                  "  mFocusedApp=ActivityRecord{abc com.yoseftext.layersort.dev/.Main}\n"
+                  "  PinnedStackController\n")
+        self.assertEqual(device_qa.parse_focused_component(output),
+                         "com.yoseftext.layersort.dev/org.example.Game")
+        self.assertEqual(device_qa.parse_focused_package(output), "com.yoseftext.layersort.dev")
+        with patch.object(device_qa, "shell_text", return_value=output) as shell:
+            self.assertEqual(device_qa.focused_package("phone"), "com.yoseftext.layersort.dev")
+            shell.assert_called_once_with("phone", "dumpsys", "window", "displays")
+
+    def test_focus_parser_fails_closed_on_ambiguous_records(self) -> None:
+        header = "  Display: mDisplayId=0 stacks=1\n"
+        layout = "  mLayoutSeq=10\n"
+        game = "  mCurrentFocus=Window{abc u0 com.yoseftext.layersort.dev/.Main}\n"
+        overlay = "  mCurrentFocus=Window{abc u0 com.example.overlay/.Main}\n"
+        app = "  mFocusedApp=ActivityRecord{abc com.yoseftext.layersort.dev/.Main}\n"
+        cases = [
+            "no focus data", game,
+            "  Display: mDisplayId=24 stacks=1\n" + layout + game + app + header + layout + "  mCurrentFocus=null\n" + app,
+            header + layout + "  mCurrentFocus=null\n" + app,
+            header + layout + "  mCurrentFocus=null\n" + game + app,
+            header + layout + game + app + "  detail=x\n" * 40 + overlay,
+            header + layout + game + app + header + layout + game + app,
+            header + game + app,
+            header + layout + game,
+            header + layout + "  mCurrentFocus=Window{abc u0 com.example.app/.Main;evil}\n" + app,
+            header + "  PinnedStackController\n" + layout + game + app,
+            header + "GLOBAL SECTION\n" + layout + game + app,
+        ]
+        for case in cases:
+            with self.subTest(case=case):
+                self.assertIsNone(device_qa.parse_focused_package(case))
+
+    def test_focus_parser_ignores_stale_focused_app(self) -> None:
+        output = ("  Display: mDisplayId=0 stacks=1\n  mLayoutSeq=10\n"
+                  "  mCurrentFocus=Window{abc u0 com.example.overlay/.Main}\n"
+                  "  mFocusedApp=ActivityRecord{abc com.yoseftext.layersort.dev/.Main}\n")
+        self.assertEqual(device_qa.parse_focused_package(output), "com.example.overlay")
 
     def test_touch_coordinates_are_bounded(self) -> None:
         device_qa.validate_coordinates("tap", (719, 1599), 720, 1600)

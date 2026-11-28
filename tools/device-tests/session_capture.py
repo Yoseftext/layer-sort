@@ -23,13 +23,7 @@ COMPONENT = re.compile(r"([A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+)/([A-Za-z0-9
 
 
 def focused_component(serial: str) -> str | None:
-    output = device.shell_text(serial, "dumpsys", "window")
-    for line in output.splitlines():
-        if "mCurrentFocus=" in line:
-            match = COMPONENT.search(line)
-            if match:
-                return match.group(0)
-    return None
+    return device.parse_focused_component(device.shell_text(serial, "dumpsys", "window", "displays"))
 
 
 def capture_restore_locked(serial: str) -> dict[str, Any]:

@@ -62,7 +62,7 @@ class CaptureTests(unittest.TestCase):
         adb.assert_not_called()
 
     def test_parsing_does_not_accept_arbitrary_shell_text(self):
-        with patch.object(capture.device, "shell_text", return_value="mCurrentFocus=Window{a u0 com.example.app/.MainActivity}"):
+        with patch.object(capture.device, "shell_text", return_value="  Display: mDisplayId=0 stacks=1\n  mLayoutSeq=2\n  mCurrentFocus=Window{a u0 com.example.app/.MainActivity}\n  mFocusedApp=null\n"):
             self.assertEqual(capture.focused_component("phone"), "com.example.app/.MainActivity")
         with patch.object(capture.device, "shell_text", return_value="mCurrentFocus=null"):
             self.assertIsNone(capture.focused_component("phone"))
