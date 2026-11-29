@@ -143,6 +143,17 @@ an operator. Give each stream a bounded question and evidence budget; research
 can run in parallel when supported. Prefer existing free tools. Record evidence,
 license/cost, compatibility, measured result and rollback for new candidates.
 
+## Recovery checkpoint
+
+Before a planned interruption or a material long task, save a unique checkpoint
+with `tools/device-tests/agentctl checkpoint save CHECK-1 active main P1 no 30`;
+use the same accurate inventory tokens as `schedule`. After an interruption use
+`tools/device-tests/agentctl checkpoint inspect CHECK-1`, reconcile actual native
+status, changed worktrees and external side effects, and prepare a fresh grant
+through the existing operator workflow where appropriate. A saved inventory is
+an unverified claim and never automatically replays work or grants permissions.
+Do not repeat a task with uncertain effects. See `tools/agents/SCHEDULING.md`.
+
 ## Learning and bounded improvement
 
 At task start, use `tools/device-tests/agentctl learn recent` to inspect recent

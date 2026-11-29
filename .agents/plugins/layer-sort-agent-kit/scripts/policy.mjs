@@ -1023,6 +1023,13 @@ function evaluateRunCommand(payload, taskWriteAllowlists) {
       commandArgs.length >= 2 && commandArgs.length <= 60 &&
       commandArgs.slice(1).join(" ").length <= 1400 &&
       commandArgs.slice(1).every(token => /^[A-Za-z0-9_./-]{1,240}$/.test(token) && !token.startsWith("-"));
+    // Preserve only bounded scheduler context; checkpoint inspection never resumes work.
+    const checkpoint = active === cwd && grant && commandArgs[0] === "checkpoint" &&
+      /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(commandArgs[2] || "") && (
+        (commandArgs[1] === "inspect" && commandArgs.length === 3) ||
+        (commandArgs[1] === "save" && commandArgs.length >= 4 && commandArgs.length <= 62 &&
+          commandArgs.slice(3).join(" ").length <= 1400 &&
+          commandArgs.slice(3).every(token => /^[A-Za-z0-9_./-]{1,240}$/.test(token) && !token.startsWith("-"))));
     const learning = active === cwd && grant && commandArgs[0] === "learn" && (
       (commandArgs[1] === "recent" && (commandArgs.length === 2 ||
        (commandArgs.length === 3 && ["agents", "game", "device", "tooling"].includes(commandArgs[2])))) ||
@@ -1053,7 +1060,7 @@ function evaluateRunCommand(payload, taskWriteAllowlists) {
       (commandArgs.length === 3 && commandArgs[0] === "game-tap" &&
        /^(0|[1-9][0-9]{0,2})$/.test(commandArgs[1]) && Number(commandArgs[1]) < 720 &&
        /^(0|[1-9][0-9]{0,3})$/.test(commandArgs[2]) && Number(commandArgs[2]) < 1600));
-    return actual === expected && (readOnlyDeviceAction || classicPlan || fetchBuild || capture || play || delegationCheck || scheduleAdvice || learning || capacityControl || capabilities)
+    return actual === expected && (readOnlyDeviceAction || classicPlan || fetchBuild || capture || play || delegationCheck || scheduleAdvice || checkpoint || learning || capacityControl || capabilities)
       ? allow()
       : deny("Only scoped device operations through agentctl are allowed.");
   }

@@ -1,4 +1,7 @@
 import copy
+import json
+import shutil
+import subprocess
 import importlib.util
 from pathlib import Path
 import tempfile
@@ -65,6 +68,26 @@ class CheckpointTest(unittest.TestCase):
         (target.parent / 'session2.json').symlink_to(target)
         with self.assertRaises(OSError):
             checkpoint.inspect(self.root, 'session2')
+
+    def test_agentctl_wrapper_saves_and_inspects_without_replay(self):
+        source = Path(__file__).resolve().parents[1]
+        for name in ('tools/device-tests/agentctl', 'tools/agents/task_checkpoint.py', 'tools/agents/schedule_tasks.py'):
+            target = self.root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source / name, target)
+        subprocess.run(['git', 'init', '-q', str(self.root)], check=True)
+        subprocess.run(['git', '-C', str(self.root), '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+                        'commit', '-q', '--allow-empty', '-m', 'base'], check=True)
+        wrapper = str(self.root / 'tools/device-tests/agentctl')
+        saved = subprocess.run(['bash', wrapper, 'checkpoint', 'save', 'CHECK-1',
+                                'active', 'main', 'P1', 'no', '30'], capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(saved.stdout)['status'], 'SAVED')
+        checked = subprocess.run(['bash', wrapper, 'checkpoint', 'inspect', 'CHECK-1'],
+                                 capture_output=True, text=True, check=True)
+        result = json.loads(checked.stdout)
+        self.assertEqual(result['unresolved_active'], ['main'])
+        self.assertEqual(result['execution'], 'NONE')
+        self.assertEqual(result['verification'], 'UNVERIFIED_CLAIMS')
 
     def test_no_active_tasks_still_requires_manual_review(self):
         inv = inventory()

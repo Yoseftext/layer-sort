@@ -11,3 +11,11 @@ test('scheduler is blocked without a live grant or with shell or option injectio
   assert.equal(evaluate(ev(ok),{}).decision,'deny');
   for(const command of [ok+';id',ok+' --request',ok+' '+('x '.repeat(70)).trim()]) assert.equal(evaluate(ev(command),registry).decision,'deny',command);
 });
+test('an active task may save and inspect a bounded checkpoint without granting replay',()=>{
+  const base='tools/device-tests/agentctl checkpoint';
+  for (const suffix of [' inspect check-1',' save check-1 active main P1 no 30 pending research P3 no 20'])
+    assert.equal(evaluate(ev(base+suffix),registry).decision,'allow');
+  for (const suffix of [' inspect ../escape',' save ../escape active main P1 no 30',' save check-1 --request x',' inspect check-1 extra',' save check-1 active main P1 no 30;id'])
+    assert.equal(evaluate(ev(base+suffix),registry).decision,'deny');
+  assert.equal(evaluate(ev(base+' inspect check-1'),{}).decision,'deny');
+});

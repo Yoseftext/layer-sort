@@ -38,11 +38,11 @@ For each admission, a private fresh resource sample can lower the effective limi
 
 ## Checkpoint and manual recovery
 
-Save the current operator-supplied inventory before a planned pause when possible:
+Save the current inventory before a planned pause when possible; the lead can use the same bounded tokens through the existing wrapper:
 
 ```sh
-python3 tools/agents/task_checkpoint.py save pause-01 --tokens active WORK-1 P2 no 10 pending WORK-2 P3 no 5 depends WORK-2 WORK-1
-python3 tools/agents/task_checkpoint.py inspect pause-01
+tools/device-tests/agentctl checkpoint save pause-01 active WORK-1 P2 no 10 pending WORK-2 P3 no 5 depends WORK-2 WORK-1
+tools/device-tests/agentctl checkpoint inspect pause-01
 python3 tools/agents/learning_store.py recent agents
 ```
 
