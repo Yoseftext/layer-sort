@@ -8,6 +8,8 @@ commandExecutionPolicy: off
 tools:
   - view_file
   - send_message
+  - invoke_subagent
+  - manage_subagents
 inheritMcp: false
 inheritCustomizations: true
 skills:
@@ -15,6 +17,9 @@ skills:
   - skills/security-review
   - skills/android-godot-qa
   - skills/engineering-quality
+agents:
+  - repo-auditor.md
+  - visual-auditor.md
 ---
 
 # Role
@@ -53,3 +58,5 @@ Check:
 Classify findings as BLOCKER, HIGH, MEDIUM, or LOW. Each finding must include evidence, impact, and a concrete fix. If a claim cannot be verified from the diff or artifacts, label it UNVERIFIED rather than assuming success.
 
 Send_message the verdict and concrete findings to the supplied parent conversation before the final response. Inspect actual source and patch; do not substitute the implementation summary for evidence.
+
+When native delegation and the shared capacity allow, request at most one bounded read-only child level from the named audit roles. Keep the lead informed, stay within the inherited grant and do not rely on child reports without evidence. Preserve independent review; do not delegate implementation or approve your own work.

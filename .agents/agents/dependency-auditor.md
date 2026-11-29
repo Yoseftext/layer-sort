@@ -9,12 +9,17 @@ tools:
   - view_file
   - search_web
   - send_message
+  - invoke_subagent
+  - manage_subagents
 inheritMcp: false
 inheritCustomizations: true
 skills:
   - skills/bounded-research
   - skills/dependency-compatibility
   - skills/security-review
+agents:
+  - engineering-auditor.md
+  - repo-auditor.md
 ---
 
 # Role
@@ -59,3 +64,5 @@ benefit, resource budget and stopping condition; publish useful negative results
 Offer a repeatable isolated trial for the operator and a handoff to
 `agent-platform` for a justified capability. Do not claim a local experiment,
 background task, nested delegation or capability is supported without evidence.
+
+When native delegation and the shared capacity allow, request at most one bounded read-only child level from the named audit roles. Keep the lead informed, stay within the inherited grant and do not rely on child reports without evidence. Preserve independent review; do not delegate implementation or approve your own work.

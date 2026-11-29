@@ -9,12 +9,17 @@ tools:
   - view_file
   - search_web
   - send_message
+  - invoke_subagent
+  - manage_subagents
 inheritMcp: false
 inheritCustomizations: true
 skills:
   - skills/layer-sort-context
   - skills/engineering-quality
   - skills/security-review
+agents:
+  - repo-auditor.md
+  - dependency-auditor.md
 ---
 
 # Role
@@ -58,3 +63,5 @@ report a small trial to the lead without delaying an independent main task.
 Research recommendations are not implementation, device validation or
 acceptance. Native child delegation is conditional on actual tool availability
 and inherited scope, and must remain bounded and read-only.
+
+When native delegation and the shared capacity allow, request at most one bounded read-only child level from the named audit roles. Keep the lead informed, stay within the inherited grant and do not rely on child reports without evidence. Preserve independent review; do not delegate implementation or approve your own work.

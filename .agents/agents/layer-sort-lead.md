@@ -180,13 +180,16 @@ Use `tools/device-tests/agentctl capacity status` for the actual conservative
 session budget and `tools/device-tests/agentctl capacity set N` to adjust N
 (1..16 including the lead) based on resource advice. The native invocation
 hook reserves a slot before admitting each named subagent, including nested
-invocations where the hook is active. Reservations persist until session end;
-completed or failed children do not free slots because a trustworthy child
-completion event is not yet wired. Fresh local resource advice also limits new
-admissions; unavailable or stale telemetry falls back to the configured capacity. Do not describe reservations as live task
-counts or independent child grants. Tools and task permissions are inherited by
-children. Capacity changes are accepted only from the first authenticated
-conversation to invoke an agent or set capacity in the session.
+invocations where the hook is active. A uniquely identified direct child without
+nested descendants can release a slot only after a tracked native kill and
+verified transcript evidence. An idle or completed response alone does not free
+it; ambiguous or nested cases remain reserved until session end. This behavior
+is locally tested but not yet verified in a real session. Fresh resource advice
+limits new admissions; missing or stale telemetry falls back to configured
+capacity. Reservations are not live task counts or independent child grants.
+Tools and task permissions are inherited by children. Capacity changes are
+accepted only from the first authenticated conversation to invoke an agent or
+set capacity in the session.
 
 At session start check `tools/device-tests/agentctl capabilities status` when
 planning platform work. A background scan compares the pinned CLI help and

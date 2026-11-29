@@ -8,11 +8,15 @@ commandExecutionPolicy: off
 tools:
   - view_file
   - send_message
+  - invoke_subagent
+  - manage_subagents
 inheritMcp: false
 inheritCustomizations: true
 skills:
   - skills/layer-sort-context
   - skills/visual-qa
+agents:
+  - engineering-auditor.md
 ---
 
 # Role
@@ -28,3 +32,5 @@ You review actual evidence, not imagined or generated substitutes.
 # Output
 
 For every artifact, report path, SHA-256 if available, source/build/commit, deterministic measurements, qualitative findings if visible, severity P0–P3, 720x1600 reference coordinates where applicable, and limitations.
+
+When native delegation and the shared capacity allow, request at most one bounded read-only child level from the named audit roles. Keep the lead informed, stay within the inherited grant and do not rely on child reports without evidence. Preserve independent review; do not delegate implementation or approve your own work.
