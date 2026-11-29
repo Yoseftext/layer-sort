@@ -30,9 +30,12 @@ def reconcile(previous, fingerprint, version, help_text):
         raise ValueError('CLI help contained no recognized capabilities')
     old = set((previous or {}).get('flags', []) + (previous or {}).get('commands', []))
     new = set(flags + commands)
+    pending = previous if previous and previous.get('state') == 'PENDING_REVIEW' else {}
+    added = (new - old) | set(pending.get('added', [])) if previous else set()
+    removed = (old - new) | set(pending.get('removed', [])) if previous else set()
     return {'schema':1,'fingerprint':fingerprint,'version':version.strip()[:120],
             'flags':flags,'commands':commands,'state':'PENDING_REVIEW' if previous else 'BASELINE',
-            'added':sorted(new-old) if previous else [],'removed':sorted(old-new) if previous else [],
+            'added':sorted(added),'removed':sorted(removed),
             'verified':False,'note':'Help discovery only; review and locally verify before distribution.'}
 
 

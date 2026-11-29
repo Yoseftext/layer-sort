@@ -26,4 +26,12 @@ class CapabilityProbeOutputTests(unittest.TestCase):
   self.assertIn('agents',result['commands'])
   self.assertEqual(result['state'],'BASELINE')
 
+class CapabilityHistoryTests(unittest.TestCase):
+ def test_pending_changes_are_not_lost_on_another_cli_update(self):
+  baseline=watch.reconcile(None,'a'*64,'1.0','  --alpha  A\n')
+  first=watch.reconcile(baseline,'b'*64,'1.1','  --alpha  A\n  --beta  B\n')
+  second=watch.reconcile(first,'c'*64,'1.2','  --alpha  A\n  --beta  B\n  --gamma  C\n')
+  self.assertEqual(second['added'],['--beta','--gamma'])
+  self.assertEqual(second['state'],'PENDING_REVIEW')
+
 if __name__=='__main__':unittest.main()
