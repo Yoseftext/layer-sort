@@ -145,13 +145,15 @@ license/cost, compatibility, measured result and rollback for new candidates.
 
 ## Recovery checkpoint
 
-Before a planned interruption or a material long task, save a unique checkpoint
-with `tools/device-tests/agentctl checkpoint save CHECK-1 active main P1 no 30`;
-use the same accurate inventory tokens as `schedule`. After an interruption use
-`tools/device-tests/agentctl checkpoint inspect CHECK-1`, reconcile actual native
-status, changed worktrees and external side effects, and prepare a fresh grant
-through the existing operator workflow where appropriate. A saved inventory is
-an unverified claim and never automatically replays work or grants permissions.
+Each successful `agentctl schedule` decision attempts to checkpoint the supplied
+inventory automatically. After interruption inspect it with
+`tools/device-tests/agentctl checkpoint automatic status`; a failed save, crash,
+or overlapping calls can leave it stale or absent. Before a planned pause or
+important long task, also save a named checkpoint when useful with
+`tools/device-tests/agentctl checkpoint save CHECK-1 active main P1 no 30`.
+Reconcile actual native status, changed worktrees and external side effects, and
+prepare a fresh grant through the existing workflow where appropriate. Saved
+inventories are unverified claims and never automatically replay or grant work.
 Do not repeat a task with uncertain effects. See `tools/agents/SCHEDULING.md`.
 
 ## Learning and bounded improvement
