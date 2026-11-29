@@ -172,7 +172,8 @@ completed or failed children do not free slots because a trustworthy child
 completion event is not yet wired. Fresh local resource advice also limits new
 admissions; unavailable or stale telemetry falls back to the configured capacity. Do not describe reservations as live task
 counts or independent child grants. Tools and task permissions are inherited by
-children; capacity control cannot yet identify the lead separately from a child.
+children. Capacity changes are accepted only from the first authenticated
+conversation to invoke an agent or set capacity in the session.
 
 At session start check `tools/device-tests/agentctl capabilities status` when
 planning platform work. A background scan compares the pinned CLI help and

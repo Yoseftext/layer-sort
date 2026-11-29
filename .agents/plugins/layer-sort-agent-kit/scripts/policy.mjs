@@ -1032,6 +1032,11 @@ function evaluateRunCommand(payload, taskWriteAllowlists) {
     const capacityControl = active === cwd && grant && commandArgs[0] === "capacity" && (
       (commandArgs.length === 2 && commandArgs[1] === "status") ||
       (commandArgs.length === 3 && commandArgs[1] === "set" && /^(?:[1-9]|1[0-6])$/.test(commandArgs[2])));
+    if (actual === expected && capacityControl && commandArgs[1] === "set") {
+      const decision=admissionControl(process.env.LS_AGENT_ADMISSION_DIR, process.env.LS_POLICY_SNAPSHOT,
+                                      grant, "set", Number(commandArgs[2]), payload.conversationId);
+      if (decision.decision !== "allow") return decision;
+    }
     const play = active === cwd && playGrant && (
       (commandArgs.length === 1 && ["game-open", "game-capture", "game-finish"].includes(commandArgs[0])) ||
       (commandArgs.length === 6 && commandArgs[0] === "game-classic" &&
@@ -1087,7 +1092,7 @@ function monitoredCapacity(filename) {
 
 // Conservative session admission: a child reservation is not recycled until
 // session end because the native dispatch result is not a completion event.
-export function admissionControl(dir, snapshot, grant, action, value) {
+export function admissionControl(dir, snapshot, grant, action, value, actor) {
   let lock = null, locked = false, stateFd = null;
   try {
     if (typeof dir !== "string" || typeof snapshot !== "string" || !path.isAbsolute(dir) || !path.isAbsolute(snapshot) ||
@@ -1115,6 +1120,12 @@ export function admissionControl(dir, snapshot, grant, action, value) {
         !Number.isInteger(state.capacity) || state.capacity < 1 || state.capacity > 16 ||
         !Number.isInteger(state.used) || state.used < 0 || state.used >= state.capacity)
       throw Error("Invalid admission state");
+    if (["admit", "set"].includes(action)) {
+      if (typeof actor !== "string" || !/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(actor)) throw Error("Missing trusted conversation identity");
+      if (state.owner === undefined || state.owner === null) state.owner = actor;
+      if (typeof state.owner !== "string" || !/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(state.owner)) throw Error("Invalid admission owner");
+      if (action === "set" && actor !== state.owner) throw Error("Only the lead conversation may change capacity");
+    }
     const observed=monitoredCapacity(process.env.LS_RESOURCE_SNAPSHOT);
     const effective=observed === null ? state.capacity : Math.min(state.capacity, observed);
     if (action === "admit") {
@@ -1170,7 +1181,7 @@ export function evaluate(payload, taskWriteAllowlists = WORKTREE_TASK_WRITE_ALLO
     const type = args?.TypeName ?? args?.type_name;
     if (!args || typeof args !== "object" || Array.isArray(args) || typeof type !== "string" ||
         !type.trim() || Object.hasOwn(args,"subagents")) return deny("Only a single named subagent can be admitted");
-    const result=admissionControl(process.env.LS_AGENT_ADMISSION_DIR, process.env.LS_POLICY_SNAPSHOT, grant, "admit");
+    const result=admissionControl(process.env.LS_AGENT_ADMISSION_DIR, process.env.LS_POLICY_SNAPSHOT, grant, "admit", undefined, payload.conversationId);
     return result.decision === "allow" ? allow() : result;
   }
   if (toolName !== "run_command") return allow();
@@ -1183,7 +1194,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
       const action=process.argv[3], extra=process.argv[4];
       const grant=getTaskWritePolicy(process.cwd());
       if (!((action === "status" && extra === undefined) || (action === "set" && /^(?:[1-9]|1[0-6])$/.test(extra || "")))) throw Error("Invalid capacity command");
-      const result=admissionControl(process.env.LS_AGENT_ADMISSION_DIR, process.env.LS_POLICY_SNAPSHOT, grant, action, action === "set" ? Number(extra) : undefined);
+      // A set is applied only by PreToolUse, where the conversation identity is trusted.
+      const result=admissionControl(process.env.LS_AGENT_ADMISSION_DIR, process.env.LS_POLICY_SNAPSHOT, grant, "status");
       console.log(JSON.stringify(result));
       if (result.decision !== "allow") process.exitCode=1;
     } else {
