@@ -34,4 +34,74 @@ class CapabilityHistoryTests(unittest.TestCase):
   self.assertEqual(second['added'],['--beta','--gamma'])
   self.assertEqual(second['state'],'PENDING_REVIEW')
 
+
+class CapabilityEvidenceTests(unittest.TestCase):
+ def test_scan_records_narrow_probe_evidence_and_refreshes_legacy_state(self):
+  import hashlib, json, os, tempfile
+  from unittest.mock import patch
+  with tempfile.TemporaryDirectory() as d:
+   folder=Path(d); cli=folder/'agy';cli.touch()
+   (folder/'cli.json').write_text(json.dumps({'target':str(cli),'sha256':'a'*64}))
+   state=watch.reconcile(None,'a'*64,'old','  --agent  Agent\n')
+   f=folder/'capabilities.json';f.write_text(json.dumps(state));os.chmod(f,0o600)
+   with patch.dict(os.environ,{'SAFE_AGY_SESSION_CLI':str(cli)}), patch.object(watch,'capture',side_effect=['1.5.16\n','  --agent  Agent\n']):
+    result=watch.scan(folder)
+   self.assertFalse(result['verified'])
+   self.assertEqual(result['probe_evidence']['fingerprint'],'a'*64)
+   self.assertEqual(result['probe_evidence']['version']['status'],'PASS')
+   self.assertEqual(result['probe_evidence']['help']['status'],'PASS')
+   self.assertEqual(result['probe_evidence']['help']['text_sha256'],hashlib.sha256(b'  --agent  Agent\n').hexdigest())
+   self.assertEqual(watch.read_state(folder),result)
+
+ def test_empty_version_does_not_replace_earlier_evidence(self):
+  import json, os, tempfile
+  from unittest.mock import patch
+  with tempfile.TemporaryDirectory() as d:
+   folder=Path(d); cli=folder/'agy';cli.touch()
+   (folder/'cli.json').write_text(json.dumps({'target':str(cli),'sha256':'b'*64}))
+   original=watch.reconcile(None,'a'*64,'1','  --agent  Agent\n')
+   f=folder/'capabilities.json';f.write_text(json.dumps(original));os.chmod(f,0o600)
+   with patch.dict(os.environ,{'SAFE_AGY_SESSION_CLI':str(cli)}), patch.object(watch,'capture',side_effect=['','  --agent  Agent\n']):
+    with self.assertRaises(ValueError):watch.scan(folder)
+   self.assertEqual(watch.read_state(folder),original)
+
+ def test_same_fingerprint_changed_help_does_not_attach_evidence_to_old_list(self):
+  import json, os, tempfile
+  from unittest.mock import patch
+  with tempfile.TemporaryDirectory() as d:
+   folder=Path(d);cli=folder/'agy';cli.touch()
+   (folder/'cli.json').write_text(json.dumps({'target':str(cli),'sha256':'a'*64}))
+   original=watch.reconcile(None,'a'*64,'1','  --agent  Agent\n')
+   f=folder/'capabilities.json';f.write_text(json.dumps(original));os.chmod(f,0o600)
+   with patch.dict(os.environ,{'SAFE_AGY_SESSION_CLI':str(cli)}), patch.object(watch,'capture',side_effect=['1\n','  --different  Changed\n']):
+    with self.assertRaisesRegex(ValueError,'help changed'):watch.scan(folder)
+   self.assertEqual(watch.read_state(folder),original)
+
+ def test_real_subprocess_capture_writes_private_status_evidence(self):
+  import json, os, tempfile
+  from unittest.mock import patch
+  with tempfile.TemporaryDirectory() as d:
+   folder=Path(d);cli=folder/'agy';cli.touch()
+   (folder/'cli.json').write_text(json.dumps({'target':str(cli),'sha256':'a'*64}))
+   fake=folder/'fake-node'
+   fake.write_text('#!/bin/sh\nif [ "$6" = "--version" ]; then printf "1.5.16\\n"; else printf "  --agent  Agent\\n" >&2; fi\n')
+   fake.chmod(0o700)
+   with patch.dict(os.environ,{'SAFE_AGY_SESSION_CLI':str(cli)}), patch.object(watch.shutil,'which',return_value=str(fake)):
+    result=watch.scan(folder)
+   self.assertEqual(result['version'],'1.5.16')
+   self.assertIn('--agent',result['flags'])
+   self.assertEqual(watch.read_state(folder)['probe_evidence']['fingerprint'],'a'*64)
+   self.assertEqual((folder/'capabilities.json').stat().st_mode & 0o777,0o600)
+   # The real wrapper reads the stored observation; it does not run the CLI.
+   import shutil, subprocess
+   root=folder/'project'; (root/'tools/agents').mkdir(parents=True); (root/'tools/device-tests').mkdir(parents=True)
+   shutil.copy2(ROOT/'tools/agents/capability_watch.py',root/'tools/agents/capability_watch.py')
+   shutil.copy2(ROOT/'tools/device-tests/agentctl',root/'tools/device-tests/agentctl')
+   store=root/'.runtime/agent-evidence';store.mkdir(parents=True)
+   shutil.copy2(folder/'capabilities.json',store/'capabilities.json')
+   output=subprocess.run(['bash',str(root/'tools/device-tests/agentctl'),'capabilities','status'],capture_output=True,text=True,check=True)
+   status=json.loads(output.stdout)
+   self.assertEqual(status['probe_evidence']['fingerprint'],'a'*64)
+   self.assertFalse(status['verified'])
+
 if __name__=='__main__':unittest.main()

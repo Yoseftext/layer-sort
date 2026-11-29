@@ -2,6 +2,7 @@
 """Discover local CLI help changes; candidates are never automatically enabled."""
 import argparse
 import fcntl
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -76,7 +77,7 @@ def capture(args, temporary):
     CHILD=subprocess.Popen(command,stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True)
     try:
         out, err=CHILD.communicate(timeout=25)
-        if CHILD.returncode != 0 or len(out)>512000: raise ValueError('read-only CLI probe failed')
+        if CHILD.returncode != 0 or len(out)>512000 or len(err)>512000: raise ValueError('read-only CLI probe failed')
         return probe_text(out, err, args)
     finally:
         if CHILD.poll() is None:
@@ -100,10 +101,22 @@ def scan(directory):
     if metadata.get('target') != str(cli): raise ValueError('invalid pinned CLI metadata')
     fingerprint=metadata.get('sha256','')
     previous=read_state(directory)
-    if previous and previous.get('fingerprint') == fingerprint and (previous.get('flags') or previous.get('commands')): return previous
+    if previous and previous.get('fingerprint') == fingerprint and (previous.get('flags') or previous.get('commands')) and previous.get('probe_evidence'):
+        return previous
     version=capture(['--version'],temporary)
     help_text=capture(['--help'],temporary)
+    if not version.strip(): raise ValueError('empty CLI version output')
+    observed=reconcile(None,fingerprint,version,help_text)
+    if previous and previous.get('fingerprint') == fingerprint and (previous.get('flags') or previous.get('commands')):
+        if previous.get('flags') != observed['flags'] or previous.get('commands') != observed['commands']:
+            raise ValueError('CLI help changed without a fingerprint change')
     result=reconcile(previous,fingerprint,version,help_text)
+    result['version']=observed['version']
+    result['probe_evidence']={'fingerprint':fingerprint,
+        'version':{'status':'PASS','text_sha256':hashlib.sha256(version.encode('utf-8')).hexdigest()},
+        'help':{'status':'PASS','text_sha256':hashlib.sha256(help_text.encode('utf-8')).hexdigest()},
+        'scope':'Exit 0 and nonempty version / recognized help only; feature behavior unverified.',
+        'handoff':['dependency-auditor','agent-platform','reviewer']}
     fd,tmp=tempfile.mkstemp(prefix='.capabilities-',dir=directory)
     try:
         os.fchmod(fd,0o600)

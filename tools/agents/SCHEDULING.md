@@ -62,3 +62,19 @@ status fingerprint with the trial's fingerprint; an update requires a fresh
 assessment. Help discovery and the notice are unverified, do not execute a trial
 and do not enable or distribute a capability. The existing roles and task grants
 continue to govern any trial or change.
+
+
+The guarded background scan also records `probe_evidence` in capability status
+when the pinned CLI's `--version` and `--help` commands exit successfully, the
+version is nonempty, and the help contains recognized names. `PASS` in that
+object applies only to these checks. Its SHA-256 values cover the UTF-8 text
+parsed by the watcher: version stdout, and help stdout plus a newline plus help
+stderr. These are not hashes of raw separate streams. The object records the CLI
+fingerprint and identifies the dependency-auditor, agent-platform and reviewer
+as handoff recipients; it does not deliver a message or make a decision. Compare
+the current pinned fingerprint to the evidence before using it. The private
+status file is an observation, not tamper-proof independent attestation. An
+existing observation without probe evidence is re-scanned on the next guarded
+session; failed probes leave the prior observation in place, so status may be
+stale and must not be treated as a current successful scan. No help flag's
+behavior is tested, and no capability is accepted or activated automatically.
