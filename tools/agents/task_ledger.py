@@ -136,7 +136,8 @@ def append_record(ledger: Path, raw_record: object) -> dict[str, object]:
         "operation": "append",
         "task_id": task_id,
         "record_count": len(existing) + 1,
-        "tool_result_verified": True,
+        "tool_result_verified": False,
+        "verification_scope": "schema_only",
         "record_sha256": digest,
     }
 
@@ -152,7 +153,9 @@ def validate_ledger(ledger: Path, minimum_records: int) -> dict[str, object]:
         "status": "PASS",
         "operation": "validate",
         "record_count": len(records),
-        "tool_results_verified": len(records),
+        "tool_results_verified": 0,
+        "tool_results_present": len(records),
+        "verification_scope": "schema_only",
         "task_ids": [record["task_id"] for record in records],
         "ledger_sha256": hashlib.sha256(content).hexdigest(),
     }

@@ -76,7 +76,10 @@ class TaskLedgerTests(unittest.TestCase):
             self.assertEqual(second["record_count"], 2)
             result = validate_ledger(ledger, minimum_records=2)
             self.assertEqual(result["status"], "PASS")
-            self.assertEqual(result["tool_results_verified"], 2)
+            self.assertEqual(result["tool_results_verified"], 0)
+            self.assertEqual(result["tool_results_present"], 2)
+            self.assertFalse(first["tool_result_verified"])
+            self.assertEqual(result["verification_scope"], "schema_only")
             self.assertEqual(len(read_ledger(ledger)), 2)
 
     def test_duplicate_task_id_is_rejected(self) -> None:

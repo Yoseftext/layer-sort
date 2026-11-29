@@ -1,6 +1,6 @@
 # Layer Sort Agent Task Ledger
 
-Append-only evidence ledger for real agent tasks. It records tool output, not a process exit code or an agent's unverified claim.
+Append-only evidence ledger for real agent tasks. It stores claimed tool output with each task, not just a process exit code. Schema validation checks that an output is present; it does not authenticate its source or independently prove the task result.
 
 ## Fixed record schema
 
@@ -34,7 +34,7 @@ bash tools/agents/test-task-ledger.sh
 /usr/bin/python3 tools/agents/task_ledger.py append --record /path/to/actual-tool-result.json
 ```
 
-The validator prints a JSON result including the record count, task IDs, number of preserved tool results, and ledger SHA-256. A successful process exit without this JSON payload is not sufficient evidence.
+The validator prints a JSON result including the record count, task IDs, number of supplied tool results, and ledger SHA-256. Its verification scope is schema only; tool results and task status require separate evidence review. A successful process exit without this JSON payload is not sufficient evidence.
 
 ## Initial acceptance tasks
 
