@@ -1,0 +1,117 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { admissionControl } from '../../.agents/plugins/layer-sort-agent-kit/scripts/policy.mjs';
+
+const rootId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', child='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const stamp='Created At: 2026-11-29T15:09:29+02:00\nCompleted At: 2026-11-29T15:09:29+02:00\n'.repeat(2);
+const planner=(i,name,args)=>({step_index:i,source:'MODEL',type:'PLANNER_RESPONSE',status:'DONE',tool_calls:[{name,args}]});
+const result=(i,content)=>({step_index:i,source:'MODEL',type:'GENERIC',status:'DONE',content});
+const records=()=>[
+ planner(2,'invoke_subagent',{Prompt:'read',Role:'reader',TypeName:'worker'}),
+ result(3,stamp+'Created the following subagent:\n'+JSON.stringify({conversationId:child,logAbsoluteUri:`file:///root/.gemini/antigravity-cli/brain/${child}/.system_generated/logs/transcript.jsonl`,workspaceUris:['file:///tmp/workspace']})+'\nThe subagent will send you a message when it has completed its task or requires guidance. There is no need to poll for its response.'),
+ planner(6,'manage_subagents',{Action:'kill',ConversationIds:[child]}),
+ result(7,stamp+'Successfully killed 1 subagent(s) and their descendants.\nKilled roles: reader')
+];
+function setup() {
+ const previous=process.env.HOME;const home=fs.mkdtempSync(path.join(os.tmpdir(),'ls-reap-'));process.env.HOME=home;
+ const dir=path.join(home,'admission');fs.mkdirSync(dir,{mode:0o700});const snapshot=path.join(home,'snapshot');fs.mkdirSync(snapshot,{mode:0o700});
+ const grant={sessionId:'session-id',expiresAt:new Date(Date.now()+600000).toISOString()};
+ fs.writeFileSync(path.join(dir,'state.json'),JSON.stringify({snapshot,sessionId:grant.sessionId,expiresAt:grant.expiresAt,capacity:3,used:0}),{mode:0o600});
+ const log=path.join(home,'.gemini/antigravity-cli/brain',rootId,'.system_generated/logs/transcript_full.jsonl');fs.mkdirSync(path.dirname(log),{recursive:true,mode:0o700});
+ const write=(r)=>fs.writeFileSync(log,r.map(x=>JSON.stringify(x)).join('\n')+'\n',{mode:0o600});
+ const event=(i,id,actor=rootId)=>({conversationId:actor,stepIdx:i,toolCall:{id},transcriptPath:log});
+ const call=(action,value,actor=rootId)=>admissionControl(dir,snapshot,grant,action,value,actor);
+ const release=()=>{if(previous===undefined)delete process.env.HOME;else process.env.HOME=previous;fs.rmSync(home,{recursive:true,force:true});};
+ return {call,event,write,release,log,home,dir,snapshot,grant};
+}
+function invoke(f) { return f.call('admit',f.event(3,'call_11')); }
+function closing(f) { return f.call('preKill',{...f.event(7,'call_12'),targetIds:[child]}); }
+function post(f) { return f.call('postKill',{...f.event(7,'call_12'),targetIds:[child],error:''}); }
+
+test('confirmed direct leaf kill is released only after matching post and complete transcript',()=>{
+ const f=setup();try {
+  f.write(records().slice(0,2)); assert.equal(invoke(f).decision,'allow');
+  assert.equal(closing(f).decision,'allow'); assert.equal(post(f).decision,'allow');
+  assert.equal(f.call('status').used,1);
+  f.write(records()); assert.equal(f.call('status').used,0); assert.equal(f.call('status').used,0);
+  assert.equal(f.call('admit',f.event(9,'call_14')).decision,'allow'); assert.equal(f.call('status').used,1);
+ } finally {f.release();}
+});
+test('closing child cannot invoke, and preexisting nested reservation prevents reap',()=>{
+ const f=setup();try {
+  f.write(records());assert.equal(invoke(f).decision,'allow');assert.equal(closing(f).decision,'allow');
+  assert.equal(f.call('admit',f.event(5,'call_13',child),child).decision,'deny');
+  assert.equal(post(f).decision,'allow');assert.equal(f.call('status').used,0);
+ }finally{f.release();}
+ const g=setup();try {
+  g.write(records());assert.equal(invoke(g).decision,'allow');
+  assert.equal(g.call('admit',g.event(5,'call_13',child),child).decision,'allow');
+  assert.equal(closing(g).decision,'deny');assert.equal(g.call('status').used,2);
+ }finally{g.release();}
+});
+test('missing or mismatched post, failed kill and malformed transcript never release',()=>{
+ for(const mode of ['missing','wrong-id','wrong-step','wrong-target','error','partial','badcount','symlink']) {
+  const f=setup();try {
+   f.write(records());assert.equal(invoke(f).decision,'allow');assert.equal(closing(f).decision,'allow');
+   if(mode==='wrong-id')assert.equal(f.call('postKill',{...f.event(7,'call_99'),targetIds:[child],error:''}).decision,'deny');
+   else if(mode==='wrong-step')assert.equal(f.call('postKill',{...f.event(8,'call_12'),targetIds:[child],error:''}).decision,'deny');
+   else if(mode==='wrong-target')assert.equal(f.call('postKill',{...f.event(7,'call_12'),targetIds:[rootId],error:''}).decision,'deny');
+   else if(mode==='error')assert.equal(f.call('postKill',{...f.event(7,'call_12'),targetIds:[child],error:'failed'}).decision,'deny');
+   else if(mode!=='missing') assert.equal(post(f).decision,'allow');
+   if(mode==='partial')fs.writeFileSync(f.log,'{',{mode:0o600});
+   if(mode==='badcount'){const r=records();r[3].content=r[3].content.replace('killed 1','killed 2');f.write(r);}
+   if(mode==='symlink'){fs.renameSync(f.log,f.log+'.old');fs.symlinkSync(f.log+'.old',f.log);}
+   assert.equal(f.call('status').used,1,mode);
+  } finally {f.release();}
+ }
+});
+test('only root may mark a single uniquely resolved direct child closing',()=>{
+ const f=setup();try {
+  f.write(records());assert.equal(invoke(f).decision,'allow');
+  assert.equal(f.call('preKill',{...f.event(7,'call_12',child),targetIds:[child]},child).decision,'deny');
+  assert.equal(f.call('preKill',{...f.event(7,'call_12'),targetIds:[child,rootId]}).decision,'deny');
+  assert.equal(f.call('preKill',{...f.event(7,'call_12'),targetIds:[rootId]}).decision,'deny');
+  assert.equal(f.call('status').used,1);
+ }finally{f.release();}
+});
+
+
+test('racing a nested invoke against closing never both admits and closes',async()=>{
+ const f=setup();try {
+  f.write(records());assert.equal(invoke(f).decision,'allow');
+  const moduleUrl=new URL('../../.agents/plugins/layer-sort-agent-kit/scripts/policy.mjs',import.meta.url).href;
+  const ops=[['preKill',{...f.event(7,'call_12'),targetIds:[child]},rootId],['admit',f.event(5,'call_13',child),child]];
+  const jobs=ops.map(([action,value,actor])=>new Promise((resolve,reject)=>{
+   const source=`import {admissionControl} from ${JSON.stringify(moduleUrl)}; console.log(JSON.stringify(admissionControl(${JSON.stringify(f.dir)},${JSON.stringify(f.snapshot)},${JSON.stringify(f.grant)},${JSON.stringify(action)},${JSON.stringify(value)},${JSON.stringify(actor)})));`;
+   const p=spawn(process.execPath,['--input-type=module','-e',source],{env:{...process.env,HOME:f.home}});let out='';p.stdout.on('data',x=>out+=x);p.on('error',reject);p.on('close',code=>code===0?resolve(JSON.parse(out)):reject(Error('subprocess failed '+code)));
+  }));
+  const [close,nested]=await Promise.all(jobs);
+  assert.notEqual(close.decision,nested.decision);
+  assert.equal(f.call('status').used,nested.decision==='allow'?2:1);
+ }finally{f.release();}
+});
+
+test('native pre and post hook payloads reserve, close, and confirm through policy',async()=>{
+ const f=setup(),oldDir=process.env.LS_AGENT_ADMISSION_DIR,oldPin=process.env.LS_POLICY_SNAPSHOT;
+ process.env.LS_AGENT_ADMISSION_DIR=f.dir;process.env.LS_POLICY_SNAPSHOT=f.snapshot;
+ const root=process.cwd(),registry={[path.basename(root)]:{...f.grant,taskId:'TASK-TEST',files:[]}};
+ const {evaluate}=await import('../../.agents/plugins/layer-sort-agent-kit/scripts/policy.mjs');
+ try {
+  f.write(records());
+  const invokeEvent={...f.event(3,'call_11'),hookEventName:'PreToolUse',workspacePaths:[root],toolCall:{id:'call_11',name:'invoke_subagent',args:{TypeName:'worker'}}};
+  assert.equal(evaluate(invokeEvent,registry).decision,'allow');
+  const killEvent={...f.event(7,'call_12'),hookEventName:'PreToolUse',workspacePaths:[root],toolCall:{id:'call_12',name:'manage_subagents',args:{Action:'kill',ConversationIds:[child]}}};
+  assert.equal(evaluate(killEvent,registry).decision,'allow');
+  assert.equal(f.call('status').used,1);
+  assert.deepEqual(evaluate({...killEvent,hookEventName:'PostToolUse',error:''},registry),{});
+  assert.equal(f.call('status').used,0);
+ }finally {
+  if(oldDir===undefined)delete process.env.LS_AGENT_ADMISSION_DIR;else process.env.LS_AGENT_ADMISSION_DIR=oldDir;
+  if(oldPin===undefined)delete process.env.LS_POLICY_SNAPSHOT;else process.env.LS_POLICY_SNAPSHOT=oldPin;
+  f.release();
+ }
+});

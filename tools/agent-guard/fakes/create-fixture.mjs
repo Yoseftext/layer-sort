@@ -79,6 +79,8 @@ export function createFixture(files = ["allowed.txt"], overrides = {}) {
   fs.mkdirSync(path.join(project, ".agents"), { recursive: true });
   const hooks = { guard: { enabled: true, PreToolUse: [{ matcher: ".*", hooks: [
     { type: "command", command: WORKSPACE_HOOK_COMMAND, timeout: 10 }
+  ] }], PostToolUse: [{ matcher: "manage_subagents", hooks: [
+    { type: "command", command: WORKSPACE_HOOK_COMMAND, timeout: 10 }
   ] }] } };
   fs.writeFileSync(path.join(project, ".agents/hooks.json"), JSON.stringify(hooks));
   fs.writeFileSync(path.join(project, "base"), "base");
@@ -93,6 +95,7 @@ export function createFixture(files = ["allowed.txt"], overrides = {}) {
   const policy = 'import fs from "node:fs";import path from "node:path";export function getTaskWritePolicy(root){return JSON.parse(fs.readFileSync(new URL("./task-grants.json",import.meta.url),"utf8"))[path.basename(root)];}\n';
   const data = {
     "scripts/policy.mjs": Buffer.from(policy),
+    "scripts/admission-evidence.mjs": Buffer.from("export {}\n"),
     "scripts/policy.sh": Buffer.from('#!/usr/bin/env bash\nprintf \'%s\\n\' \'{"decision":"allow"}\'\n'),
     "scripts/task-grants.json": Buffer.from(JSON.stringify(registry) + "\n")
   };

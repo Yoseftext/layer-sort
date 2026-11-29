@@ -26,6 +26,9 @@ STATUS=$?
 [ "$STATUS" -eq 0 ] || deny
 
 case "$OUTPUT" in
+  '{}')
+    printf '%s\n' "$OUTPUT"
+    ;;
   '{"decision":"allow"}')
     printf '%s\n' "$OUTPUT"
     ;;

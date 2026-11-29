@@ -63,8 +63,9 @@ test("validates active hook structure, rejecting disabled and ambiguous wiring",
   const command = "/usr/bin/bash /pin/scripts/policy.sh";
   const hooks = { guard: { enabled: true, PreToolUse: [
     { matcher: ".*", hooks: [{ type: "command", command, timeout: 10 }] }
-  ] } };
+  ], PostToolUse: [{ matcher: "manage_subagents", hooks: [{ type: "command", command, timeout: 10 }] }] } };
   assert.doesNotThrow(() => validateHook(hooks, command));
+  assert.throws(() => validateHook({ guard: { ...hooks.guard, PostToolUse: [] } }, command));
   assert.throws(() => validateHook({ guard: { ...hooks.guard, enabled: false }, note: command }, "/pin"));
   assert.throws(() => validateHook({ ...hooks, duplicate: hooks.guard }, "/pin"));
   assert.throws(() => validateHook(hooks, "/other"));

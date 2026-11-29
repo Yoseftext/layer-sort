@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resolveInvocation, verifyKill } from "./admission-evidence.mjs";
+import { resolveInvocation, verifyKill } from "../../.agents/plugins/layer-sort-agent-kit/scripts/admission-evidence.mjs";
 
 const child = "3fbca6f7-3128-4c5e-9dde-b9da62ff5318";
 const other = "2ddefaf0-4321-4321-8321-123456789012";

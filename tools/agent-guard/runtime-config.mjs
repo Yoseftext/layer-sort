@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
 const failure = JSON.stringify(JSON.stringify({ decision: "deny", reason: "Start through safe-agy; pinned policy unavailable." }));
 const dispatch = 'if [ -n "${LS_POLICY_SNAPSHOT:-}" ] && [ -f "$LS_POLICY_SNAPSHOT/scripts/policy.sh" ]; then /usr/bin/bash "$LS_POLICY_SNAPSHOT/scripts/policy.sh" || printf "%s\\n" ' + failure + '; else printf "%s\\n" ' + failure + '; fi';
 export const WORKSPACE_HOOK_COMMAND = "/usr/bin/bash -c '" + dispatch + "'";
-export const SNAPSHOT_FILES = ["scripts/policy.mjs", "scripts/policy.sh", "scripts/task-grants.json"];
+export const SNAPSHOT_FILES = ["scripts/policy.mjs", "scripts/policy.sh", "scripts/admission-evidence.mjs", "scripts/task-grants.json"];
 const sha = (data) => createHash("sha256").update(data).digest("hex");
 const git = (root, args) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8", timeout: 10000 }).trim();
 const CURRENT_UID = typeof process.getuid === "function" ? process.getuid() : -1;
@@ -115,6 +115,11 @@ export function validateHook(hooks, expectedCommand = WORKSPACE_HOOK_COMMAND) {
   const entry = active[0], hook = entry.hooks?.[0];
   if (entry.matcher !== ".*" || entry.hooks?.length !== 1 || hook.type !== "command" ||
       hook.command !== expectedCommand || !Number.isFinite(hook.timeout) || hook.timeout <= 0 || hook.timeout > 30) throw Error("Unexpected workspace Hook configuration");
+  const post = Object.values(hooks).flatMap((group) => group?.enabled === true ? group.PostToolUse ?? [] : []);
+  if (post.length !== 1 || post[0].matcher !== "manage_subagents" || post[0].hooks?.length !== 1 ||
+      post[0].hooks[0].type !== "command" || post[0].hooks[0].command !== expectedCommand ||
+      !Number.isFinite(post[0].hooks[0].timeout) || post[0].hooks[0].timeout <= 0 || post[0].hooks[0].timeout > 30)
+    throw Error("Unexpected workspace PostToolUse Hook configuration");
 }
 
 export async function taskGrant(pin, worktree) {

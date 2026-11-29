@@ -1,5 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
+import { resolveInvocation, verifyKill } from "./admission-evidence.mjs";
 import { pathToFileURL } from "node:url";
 
 const ALLOWED_TOOLS = new Set([
@@ -1091,8 +1093,50 @@ function monitoredCapacity(filename) {
   finally { if (fd !== undefined) { try { fs.closeSync(fd); } catch {} } }
 }
 
-// Conservative session admission: a child reservation is not recycled until
-// session end because the native dispatch result is not a completion event.
+// The transcript path comes from the native hook, never from an agent command.
+// Keep failed, partial, changed, unsafe, or unfamiliar evidence reserved.
+const nativeId = value => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value);
+function nativeEvent(value, actor) {
+  return value && value.conversationId === actor && nativeId(actor) &&
+    Number.isSafeInteger(value.stepIdx) && value.stepIdx > 0 &&
+    typeof value.toolCall?.id === "string" && /^call_[0-9]+$/.test(value.toolCall.id) &&
+    value.transcriptPath === path.join(os.homedir(), ".gemini/antigravity-cli/brain", actor, ".system_generated/logs/transcript_full.jsonl");
+}
+function nativeTranscript(filename, actor) {
+  let fd;
+  try {
+    const base=path.join(os.homedir(), ".gemini/antigravity-cli/brain", actor);
+    if (!nativeId(actor) || filename !== path.join(base, ".system_generated/logs/transcript_full.jsonl") ||
+        fs.realpathSync(filename) !== filename) return null;
+    for (const dir of [path.join(os.homedir(),".gemini"),path.join(os.homedir(),".gemini/antigravity-cli"),path.join(os.homedir(),".gemini/antigravity-cli/brain"),base,path.join(base,".system_generated"),path.join(base,".system_generated/logs")]) {
+      const stat=fs.lstatSync(dir);
+      if (!stat.isDirectory() || stat.isSymbolicLink() || stat.uid !== process.getuid() || (stat.mode & 0o022)) return null;
+    }
+    fd=fs.openSync(filename,fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+    const before=fs.fstatSync(fd,{bigint:true});
+    if (!before.isFile() || before.uid !== BigInt(process.getuid()) || (before.mode & 0o077n) || before.nlink !== 1n || before.size > 8n*1024n*1024n) return null;
+    const text=fs.readFileSync(fd,"utf8"), after=fs.fstatSync(fd,{bigint:true});
+    if (before.dev!==after.dev || before.ino!==after.ino || before.size!==after.size || before.mtimeNs!==after.mtimeNs || before.ctimeNs!==after.ctimeNs || !text.endsWith("\n")) return null;
+    return text.trimEnd().split("\n").map(line=>JSON.parse(line));
+  } catch { return null; }
+  finally { if (fd !== undefined) fs.closeSync(fd); }
+}
+function reconcileReaps(state) {
+  if (!Array.isArray(state.reservations)) return false;
+  let changed=false;
+  for (const reservation of state.reservations) {
+    const close=reservation.closing;
+    if (!close?.post || reservation.reaped || reservation.parent !== state.owner ||
+        state.reservations.some(other => other !== reservation && other.parent === close.child)) continue;
+    const records=nativeTranscript(reservation.transcriptPath,state.owner);
+    if (!records || resolveInvocation(records,reservation.step) !== close.child ||
+        !verifyKill(records,close.step,[close.child])) continue;
+    reservation.reaped=true; state.used--; changed=true;
+  }
+  return changed;
+}
+
+// Only a matched native kill can recycle a direct leaf reservation.
 export function admissionControl(dir, snapshot, grant, action, value, actor) {
   let lock = null, locked = false, stateFd = null;
   try {
@@ -1114,37 +1158,64 @@ export function admissionControl(dir, snapshot, grant, action, value, actor) {
     const statePath=path.join(dir,"state.json");
     stateFd=fs.openSync(statePath, fs.constants.O_RDWR | fs.constants.O_NOFOLLOW);
     const st=fs.fstatSync(stateFd);
-    if (!st.isFile() || st.isSymbolicLink() || st.uid !== process.getuid() || (st.mode & 0o777) !== 0o600 || st.nlink !== 1 || st.size > 4096)
+    if (!st.isFile() || st.isSymbolicLink() || st.uid !== process.getuid() || (st.mode & 0o777) !== 0o600 || st.nlink !== 1 || st.size > 65536)
       throw Error("Admission state is not private");
     const state=JSON.parse(fs.readFileSync(stateFd,"utf8"));
     if (state.snapshot !== snapshot || state.sessionId !== grant.sessionId || state.expiresAt !== grant.expiresAt ||
         !Number.isInteger(state.capacity) || state.capacity < 1 || state.capacity > 16 ||
         !Number.isInteger(state.used) || state.used < 0 || state.used >= state.capacity)
       throw Error("Invalid admission state");
+    if (state.reservations !== undefined && (!Array.isArray(state.reservations) || state.reservations.length > 512 ||
+        state.reservations.some(r=>!r || !nativeId(r.parent) || (r.reaped !== undefined && r.reaped !== true)) ||
+        state.reservations.filter(r=>!r.reaped).length > state.used)) throw Error("Invalid reservation state");
     if (["admit", "set"].includes(action)) {
       if (typeof actor !== "string" || !/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(actor)) throw Error("Missing trusted conversation identity");
       if (state.owner === undefined || state.owner === null) state.owner = actor;
       if (typeof state.owner !== "string" || !/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(state.owner)) throw Error("Invalid admission owner");
       if (action === "set" && actor !== state.owner) throw Error("Only the lead conversation may change capacity");
     }
+    let changed = reconcileReaps(state);
     const observed=monitoredCapacity(process.env.LS_RESOURCE_SNAPSHOT);
     const effective=observed === null ? state.capacity : Math.min(state.capacity, observed);
     if (action === "admit") {
+      if (Array.isArray(state.reservations) && state.reservations.some(r => r.closing?.child === actor))
+        throw Error("Closing or terminated child cannot invoke another subagent");
       if (state.used >= effective - 1) throw Error("Session subagent capacity exhausted; reservations expire when session ends");
       state.used++;
+      if (!Array.isArray(state.reservations)) state.reservations=[];
+      const reservation = nativeEvent(value,actor) ? {parent:actor,step:value.stepIdx,toolId:value.toolCall.id,transcriptPath:value.transcriptPath} : {parent:actor};
+      if (reservation.step !== undefined && state.reservations.some(r=>r.parent===actor && (r.step===reservation.step || r.toolId===reservation.toolId)))
+        throw Error("Duplicate native invocation reservation");
+      state.reservations.push(reservation); changed=true;
+    } else if (action === "preKill") {
+      if (actor !== state.owner || !nativeEvent(value,actor) || !Array.isArray(value.targetIds) || value.targetIds.length!==1 || !nativeId(value.targetIds[0]))
+        throw Error("Kill cannot be tracked safely");
+      const records=nativeTranscript(value.transcriptPath,actor), target=value.targetIds[0];
+      if (!records || !Array.isArray(state.reservations)) throw Error("Invocation evidence unavailable");
+      const found=state.reservations.filter(r=>!r.reaped && !r.closing && r.parent===actor && r.transcriptPath===value.transcriptPath && resolveInvocation(records,r.step)===target);
+      if (found.length!==1 || state.reservations.some(r=>r.parent===target)) throw Error("Target is not a uniquely identified direct leaf");
+      found[0].closing={child:target,step:value.stepIdx,toolId:value.toolCall.id,post:false}; changed=true;
+    } else if (action === "postKill") {
+      if (actor !== state.owner || !nativeEvent(value,actor) || (value.error !== undefined && value.error !== null && value.error !== "") ||
+          !Array.isArray(value.targetIds) || value.targetIds.length!==1 || !nativeId(value.targetIds[0]) || !Array.isArray(state.reservations))
+        throw Error("Kill completion cannot be tracked safely");
+      const found=state.reservations.filter(r=>r.parent===actor && !r.reaped && r.closing && !r.closing.post && r.closing.child===value.targetIds[0] &&
+        r.closing.step===value.stepIdx && r.closing.toolId===value.toolCall.id && r.transcriptPath===value.transcriptPath);
+      if(found.length!==1) throw Error("Kill completion does not match a pending close");
+      found[0].closing.post=true; changed=true;
     } else if (action === "set") {
       if (!Number.isInteger(value) || value < 1 || value > 16 || value < state.used + 1)
         throw Error("Capacity must be 1..16 and include all reserved slots");
-      state.capacity=value;
+      state.capacity=value; changed=true;
     } else if (action !== "status") throw Error("Unknown capacity action");
-    if (action !== "status") {
+    if (changed) {
       const bytes=Buffer.from(JSON.stringify(state)); fs.ftruncateSync(stateFd,0);
       if (fs.writeSync(stateFd,bytes,0,bytes.length,0) !== bytes.length) throw Error("Partial admission state write");
     }
     const currentEffective=observed === null ? state.capacity : Math.min(state.capacity, observed);
     return {decision:"allow", capacity:state.capacity, effective_capacity:currentEffective, used:state.used,
             remaining:Math.max(0,currentEffective-1-state.used), resource_source:observed === null ? "configured" : "session_monitor",
-            note:"conservative per-session reservations; no automatic slot reuse"};
+            note:"reservations release only after verified native direct-leaf kill"};
   } catch (error) { return deny(error.message || "Admission unavailable"); }
   finally { if (stateFd !== null) { try { fs.closeSync(stateFd); } catch {} }
     if (locked && lock) { try { fs.rmdirSync(lock); } catch {} } }
@@ -1182,9 +1253,18 @@ export function evaluate(payload, taskWriteAllowlists = WORKTREE_TASK_WRITE_ALLO
     const type = args?.TypeName ?? args?.type_name;
     if (!args || typeof args !== "object" || Array.isArray(args) || typeof type !== "string" ||
         !type.trim() || Object.hasOwn(args,"subagents")) return deny("Only a single named subagent can be admitted");
-    const result=admissionControl(process.env.LS_AGENT_ADMISSION_DIR, process.env.LS_POLICY_SNAPSHOT, grant, "admit", undefined, payload.conversationId);
+    const result=admissionControl(process.env.LS_AGENT_ADMISSION_DIR, process.env.LS_POLICY_SNAPSHOT, grant, "admit", payload, payload.conversationId);
     return result.decision === "allow" ? allow() : result;
   }
+  if (toolName === "manage_subagents" && payload?.toolCall?.args?.Action === "kill") {
+    const active=getActiveWorktreeRoot(payload), grant=active && getTaskWritePolicy(active,taskWriteAllowlists);
+    const value={...payload,targetIds:payload.toolCall.args.ConversationIds};
+    const action=payload.hookEventName === "PostToolUse" ? "postKill" : "preKill";
+    const decision=admissionControl(process.env.LS_AGENT_ADMISSION_DIR,process.env.LS_POLICY_SNAPSHOT,grant,action,value,payload.conversationId);
+    // Unknown or non-leaf kills remain permitted, but never release a reservation.
+    return action === "postKill" ? {} : allow();
+  }
+  if (payload.hookEventName === "PostToolUse") return {};
   if (toolName !== "run_command") return allow();
   return evaluateRunCommand(payload, taskWriteAllowlists);
 }

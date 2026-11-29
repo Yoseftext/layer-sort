@@ -41,6 +41,7 @@ try {
   const data = {
     "scripts/policy.mjs": fs.readFileSync(path.join(source, "policy.mjs")),
     "scripts/policy.sh": fs.readFileSync(path.join(source, "policy.sh")),
+    "scripts/admission-evidence.mjs": fs.readFileSync(path.join(source, "admission-evidence.mjs")),
     "scripts/task-grants.json": Buffer.from(JSON.stringify(registry, null, 2) + "\n")
   };
   const root = path.join(project, ".git/agent-runtime-policy");
