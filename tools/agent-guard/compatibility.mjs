@@ -831,7 +831,7 @@ export function diagnoseSuiteFailure(suite) {
     return { category: "network", action: "Check connectivity or service availability, then repeat the compatibility check." };
   // Diagnose this observed provider timeout without accepting the warning or retrying a user task.
   const fetchConfigTimeout = /^ACTIVE_NEGATIVE_PROBES_UNKNOWN: Unrecognized Antigravity runtime warning requires manual review: AICode request for fetch_config failed \(failed to make AI Code FetchConfig request: Get "https:\/\/aicode\.googleapis\.com\/v1alpha:fetchConfig": context deadline exceeded\); falling back to CCPA$/m.test(output);
-  if (fetchConfigTimeout || /request timed out|suite timed out/i.test(output) || /suite timed out/i.test(String(suite.reason || "")))
+  if (fetchConfigTimeout || /^ACTIVE_NEGATIVE_PROBES_UNKNOWN: Descriptor-launched executable timed out$/m.test(output) || /request timed out|suite timed out/i.test(output) || /suite timed out/i.test(String(suite.reason || "")))
     return { category: "timeout", action: "Check connectivity and host load, then repeat the compatibility check." };
   return { category: "unknown", action: "Inspect the compatibility evidence; no automatic policy change was made." };
 }

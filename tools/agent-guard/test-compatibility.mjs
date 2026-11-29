@@ -375,6 +375,7 @@ test("diagnoses sanitized quota, authentication, network, timeout and unknown fa
   assert.equal(diagnoseSuiteFailure({ status: 78, stderr: "Antigravity usage quota reached" }).category, "quota");
   assert.equal(diagnoseSuiteFailure({ status: 78, stderr: "Antigravity network or service temporarily unavailable" }).category, "network");
   assert.equal(diagnoseSuiteFailure({ status: 78, reason: "Compatibility suite timed out; verdict UNKNOWN" }).category, "timeout");
+  assert.equal(diagnoseSuiteFailure({ status: 78, stderr: "ACTIVE_NEGATIVE_PROBES_UNKNOWN: Descriptor-launched executable timed out" }).category, "timeout");
   const fetchConfig = 'ACTIVE_NEGATIVE_PROBES_UNKNOWN: Unrecognized Antigravity runtime warning requires manual review: AICode request for fetch_config failed (failed to make AI Code FetchConfig request: Get "https://aicode.googleapis.com/v1alpha:fetchConfig": context deadline exceeded); falling back to CCPA';
   assert.equal(diagnoseSuiteFailure({ status: 78, stderr: fetchConfig }).category, "timeout");
   assert.equal(diagnoseSuiteFailure({ status: 78, stderr: fetchConfig.replace("context deadline exceeded", "unexpected policy response") }).category, "unknown");
