@@ -7,6 +7,10 @@ model: inherit
 commandExecutionPolicy: auto
 inheritMcp: false
 inheritCustomizations: true
+skills:
+  - skills/layer-sort-context
+  - skills/dependency-compatibility
+  - skills/engineering-quality
 tools:
   - view_file
   - list_dir

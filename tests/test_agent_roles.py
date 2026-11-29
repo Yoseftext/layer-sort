@@ -29,6 +29,17 @@ class AgentRoleTest(unittest.TestCase):
                     self.assertNotIn('write_file', entries(child_head, 'tools'), child)
                     self.assertNotIn('edit_file', entries(child_head, 'tools'), child)
 
+    def test_every_agent_declares_available_project_skills_and_inherits_model(self):
+        for file in ROOT.glob('*.md'):
+            with self.subTest(role=file.stem):
+                head = file.read_text().split('---', 2)[1]
+                self.assertRegex(head, r'(?m)^model: inherit$')
+                skills = entries(head, 'skills')
+                self.assertTrue(skills)
+                for skill in skills:
+                    self.assertTrue(skill.startswith('skills/'), skill)
+                    self.assertTrue((ROOT.parent / skill / 'SKILL.md').is_file(), skill)
+
     def test_reviewer_remains_read_only_and_cannot_delegate_implementation(self):
         head = (ROOT / 'reviewer.md').read_text().split('---', 2)[1]
         self.assertNotIn('write_file', entries(head, 'tools'))
