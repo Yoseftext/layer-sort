@@ -160,3 +160,23 @@ inventory. Supply an explicit remaining slot budget with each delegation. Do
 not request nested work when all slots are occupied, and refresh admission after
 state changes. Native invocation can exceed advisory limits; report any breach
 and do not present cooperative instructions as hard enforcement.
+
+## Session admission limit
+
+Use `tools/device-tests/agentctl capacity status` for the actual conservative
+session budget and `tools/device-tests/agentctl capacity set N` to adjust N
+(1..16 including the lead) based on resource advice. The native invocation
+hook reserves a slot before admitting each named subagent, including nested
+invocations where the hook is active. Reservations persist until session end;
+completed or failed children do not free slots because a trustworthy child
+completion event is not yet wired. Fresh local resource advice also limits new
+admissions; unavailable or stale telemetry falls back to the configured capacity. Do not describe reservations as live task
+counts or independent child grants. Tools and task permissions are inherited by
+children; capacity control cannot yet identify the lead separately from a child.
+
+At session start check `tools/device-tests/agentctl capabilities status` when
+planning platform work. A background scan compares the pinned CLI help and
+fingerprint with the previous local observation. BASELINE is not a trial and
+PENDING_REVIEW is not verified. Delegate changes to dependency-auditor for
+official documentation and bounded compatibility research, then agent-platform
+for an isolated trial and distribution proposal; do not enable automatically.

@@ -9,6 +9,8 @@ if [[ "$#" -eq 1 && ( "$1" == "--help" || "$1" == "help" ) ]]; then
 Layer Sort device QA (scoped commands):
   status | resources | battery | thermal | performance-check | inspect-installed
   classic-plan TUBES  (e.g. 0111_100_0, bottom-to-top, x means empty)
+  capacity status | capacity set 1..16
+  capabilities status
   delegation-check TASK-ID AGENT SECONDS read|play [PARENT-FILES...]
   learn recent | learn record TASK-ID agents|game|device|tooling PASS|FAIL|UNKNOWN EVIDENCE NOTE
   schedule active|pending ID P1|P2|P3|P4 yes|no MINUTES [...]
@@ -22,6 +24,11 @@ not prove an in-game change. Stop on UNKNOWN. Do not retry uncertain input.
 Use this exact path: tools/device-tests/agentctl
 HELP
   exit 0
+fi
+# Session-specific admission control through the frozen task policy.
+if [[ "${1:-}" == capacity && "$#" -ge 2 ]]; then
+  shift
+  exec node "${LS_POLICY_SNAPSHOT:?missing task grant}/scripts/policy.mjs" --capacity "$@"
 fi
 # Offline planning never accesses the device; the Python parser validates input.
 if [[ "${1:-}" == classic-plan && "$#" -eq 2 ]]; then
@@ -41,6 +48,10 @@ fi
 if [[ "${1:-}" == learn && "$#" -ge 2 ]]; then
   shift
   exec /usr/bin/python3 -I "$ROOT/tools/agents/learning_store.py" "$@"
+fi
+# The background watcher only reports candidates, never activates them.
+if [[ "${1:-}" == capabilities && "$#" -eq 2 && "$2" == status ]]; then
+  exec /usr/bin/python3 -I "$ROOT/tools/agents/capability_watch.py" status
 fi
 # Local resource advice is read-only and does not need device regression checks.
 if [[ "${1:-}" == resources && "$#" -eq 1 ]]; then

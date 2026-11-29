@@ -1028,6 +1028,10 @@ function evaluateRunCommand(payload, taskWriteAllowlists) {
        ["agents", "game", "device", "tooling"].includes(commandArgs[3]) &&
        ["PASS", "FAIL", "UNKNOWN"].includes(commandArgs[4]) &&
        isSafeTaskRelativeFile(commandArgs[5]) && /^[A-Za-z0-9_-]{1,120}$/.test(commandArgs[6])));
+    const capabilities = active === cwd && grant && commandArgs.length === 2 && commandArgs[0] === "capabilities" && commandArgs[1] === "status";
+    const capacityControl = active === cwd && grant && commandArgs[0] === "capacity" && (
+      (commandArgs.length === 2 && commandArgs[1] === "status") ||
+      (commandArgs.length === 3 && commandArgs[1] === "set" && /^(?:[1-9]|1[0-6])$/.test(commandArgs[2])));
     const play = active === cwd && playGrant && (
       (commandArgs.length === 1 && ["game-open", "game-capture", "game-finish"].includes(commandArgs[0])) ||
       (commandArgs.length === 6 && commandArgs[0] === "game-classic" &&
@@ -1041,7 +1045,7 @@ function evaluateRunCommand(payload, taskWriteAllowlists) {
       (commandArgs.length === 3 && commandArgs[0] === "game-tap" &&
        /^(0|[1-9][0-9]{0,2})$/.test(commandArgs[1]) && Number(commandArgs[1]) < 720 &&
        /^(0|[1-9][0-9]{0,3})$/.test(commandArgs[2]) && Number(commandArgs[2]) < 1600));
-    return actual === expected && (readOnlyDeviceAction || classicPlan || fetchBuild || capture || play || delegationCheck || scheduleAdvice || learning)
+    return actual === expected && (readOnlyDeviceAction || classicPlan || fetchBuild || capture || play || delegationCheck || scheduleAdvice || learning || capacityControl || capabilities)
       ? allow()
       : deny("Only scoped device operations through agentctl are allowed.");
   }
@@ -1064,6 +1068,74 @@ function evaluateRunCommand(payload, taskWriteAllowlists) {
   }
 
   return deny("Command '" + executable + "' is not on the project command allowlist.");
+}
+
+function monitoredCapacity(filename) {
+  let fd;
+  try {
+    if (typeof filename !== "string" || !path.isAbsolute(filename)) return null;
+    fd=fs.openSync(filename,fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+    const stat=fs.fstatSync(fd);
+    if (!stat.isFile() || stat.uid !== process.getuid() || (stat.mode & 0o077) !== 0 || stat.size > 65536) return null;
+    const sample=JSON.parse(fs.readFileSync(fd,"utf8")), age=Date.now()/1000-sample.captured_at;
+    const cap=sample?.advice?.recommendation?.parallel_tasks_including_main;
+    if (sample.version !== 1 || !Number.isFinite(age) || age < -5 || age > 45 || !Number.isInteger(cap) || cap < 1 || cap > 16) return null;
+    return cap;
+  } catch { return null; }
+  finally { if (fd !== undefined) { try { fs.closeSync(fd); } catch {} } }
+}
+
+// Conservative session admission: a child reservation is not recycled until
+// session end because the native dispatch result is not a completion event.
+export function admissionControl(dir, snapshot, grant, action, value) {
+  let lock = null, locked = false, stateFd = null;
+  try {
+    if (typeof dir !== "string" || typeof snapshot !== "string" || !path.isAbsolute(dir) || !path.isAbsolute(snapshot) ||
+        !grant || typeof grant.sessionId !== "string" || !Number.isFinite(Date.parse(grant.expiresAt)) ||
+        Date.parse(grant.expiresAt) <= Date.now() || fs.existsSync(path.join(snapshot, "REVOKED")))
+      throw Error("No active admission grant");
+    const d = fs.lstatSync(dir);
+    if (!d.isDirectory() || d.isSymbolicLink() || d.uid !== process.getuid() || (d.mode & 0o777) !== 0o700 || fs.realpathSync(dir) !== dir)
+      throw Error("Admission directory is not private");
+    lock = path.join(dir, "lock");
+    let acquired = false;
+    for (let n=0; n<100; n++) {
+      try { fs.mkdirSync(lock, {mode:0o700}); acquired=true; break; }
+      catch (error) { if (error.code !== "EEXIST") throw error; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,10); }
+    }
+    if (!acquired) { lock = null; throw Error("Admission lock busy"); }
+    locked = true;
+    const statePath=path.join(dir,"state.json");
+    stateFd=fs.openSync(statePath, fs.constants.O_RDWR | fs.constants.O_NOFOLLOW);
+    const st=fs.fstatSync(stateFd);
+    if (!st.isFile() || st.isSymbolicLink() || st.uid !== process.getuid() || (st.mode & 0o777) !== 0o600 || st.nlink !== 1 || st.size > 4096)
+      throw Error("Admission state is not private");
+    const state=JSON.parse(fs.readFileSync(stateFd,"utf8"));
+    if (state.snapshot !== snapshot || state.sessionId !== grant.sessionId || state.expiresAt !== grant.expiresAt ||
+        !Number.isInteger(state.capacity) || state.capacity < 1 || state.capacity > 16 ||
+        !Number.isInteger(state.used) || state.used < 0 || state.used >= state.capacity)
+      throw Error("Invalid admission state");
+    const observed=monitoredCapacity(process.env.LS_RESOURCE_SNAPSHOT);
+    const effective=observed === null ? state.capacity : Math.min(state.capacity, observed);
+    if (action === "admit") {
+      if (state.used >= effective - 1) throw Error("Session subagent capacity exhausted; reservations expire when session ends");
+      state.used++;
+    } else if (action === "set") {
+      if (!Number.isInteger(value) || value < 1 || value > 16 || value < state.used + 1)
+        throw Error("Capacity must be 1..16 and include all reserved slots");
+      state.capacity=value;
+    } else if (action !== "status") throw Error("Unknown capacity action");
+    if (action !== "status") {
+      const bytes=Buffer.from(JSON.stringify(state)); fs.ftruncateSync(stateFd,0);
+      if (fs.writeSync(stateFd,bytes,0,bytes.length,0) !== bytes.length) throw Error("Partial admission state write");
+    }
+    const currentEffective=observed === null ? state.capacity : Math.min(state.capacity, observed);
+    return {decision:"allow", capacity:state.capacity, effective_capacity:currentEffective, used:state.used,
+            remaining:Math.max(0,currentEffective-1-state.used), resource_source:observed === null ? "configured" : "session_monitor",
+            note:"conservative per-session reservations; no automatic slot reuse"};
+  } catch (error) { return deny(error.message || "Admission unavailable"); }
+  finally { if (stateFd !== null) { try { fs.closeSync(stateFd); } catch {} }
+    if (locked && lock) { try { fs.rmdirSync(lock); } catch {} } }
 }
 
 export function evaluate(payload, taskWriteAllowlists = WORKTREE_TASK_WRITE_ALLOWLISTS) {
@@ -1091,17 +1163,36 @@ export function evaluate(payload, taskWriteAllowlists = WORKTREE_TASK_WRITE_ALLO
   const readPathDecision = evaluateReadPathTool(toolName, payload);
   if (readPathDecision) return readPathDecision;
 
+  if (toolName === "invoke_subagent") {
+    const active = getActiveWorktreeRoot(payload);
+    const grant = active && getTaskWritePolicy(active, taskWriteAllowlists);
+    const args = payload?.toolCall?.args;
+    const type = args?.TypeName ?? args?.type_name;
+    if (!args || typeof args !== "object" || Array.isArray(args) || typeof type !== "string" ||
+        !type.trim() || Object.hasOwn(args,"subagents")) return deny("Only a single named subagent can be admitted");
+    const result=admissionControl(process.env.LS_AGENT_ADMISSION_DIR, process.env.LS_POLICY_SNAPSHOT, grant, "admit");
+    return result.decision === "allow" ? allow() : result;
+  }
   if (toolName !== "run_command") return allow();
   return evaluateRunCommand(payload, taskWriteAllowlists);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   try {
+    if (process.argv[2] === "--capacity") {
+      const action=process.argv[3], extra=process.argv[4];
+      const grant=getTaskWritePolicy(process.cwd());
+      if (!((action === "status" && extra === undefined) || (action === "set" && /^(?:[1-9]|1[0-6])$/.test(extra || "")))) throw Error("Invalid capacity command");
+      const result=admissionControl(process.env.LS_AGENT_ADMISSION_DIR, process.env.LS_POLICY_SNAPSHOT, grant, action, action === "set" ? Number(extra) : undefined);
+      console.log(JSON.stringify(result));
+      if (result.decision !== "allow") process.exitCode=1;
+    } else {
     const input = fs.readFileSync(0, "utf8");
     if (input.length > 65536) {
       process.stdout.write(JSON.stringify(deny("Policy input exceeded the size limit.")));
     } else {
       process.stdout.write(JSON.stringify(evaluate(JSON.parse(input))));
+    }
     }
   } catch {
     process.stdout.write(JSON.stringify(deny("Policy input was invalid; request denied closed.")));

@@ -25,7 +25,7 @@ const decision = (name, command, cwd = root) =>
 
 assert.equal(decision("manage_task"), "allow");
 assert.equal(decision("search_web"), "allow");
-assert.equal(decision("invoke_subagent"), "allow");
+assert.equal(decision("invoke_subagent"), "deny"); // no active shared admission grant
 assert.equal(decision("send_message"), "allow");
 assert.equal(decision("manage_subagents"), "allow");
 assert.equal(decision("ask_question"), "allow");

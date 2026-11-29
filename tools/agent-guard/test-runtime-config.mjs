@@ -93,6 +93,11 @@ test("valid session material is private, complete and derived from the active gr
     assert.equal(stat.uid, process.getuid());
     assert.equal(stat.mode & 0o777, 0o600);
   }
+  const admission = JSON.parse(fs.readFileSync(path.join(session, "admission/state.json"), "utf8"));
+  assert.equal(admission.snapshot, f.pin);
+  assert.equal(admission.sessionId, f.grant.sessionId);
+  assert.equal(admission.capacity, 2);
+  assert.equal(admission.used, 0);
   const settings = JSON.parse(fs.readFileSync(path.join(session, "settings.json"), "utf8"));
   assert.deepEqual(settings.trustedWorkspaces, [f.root]);
   assert.ok(settings.permissions.allow.includes("command(tools/device-tests/agentctl --help)"));
@@ -101,6 +106,7 @@ test("valid session material is private, complete and derived from the active gr
   assert.ok(settings.permissions.allow.includes("command(tools/device-tests/agentctl schedule)"));
   assert.ok(settings.permissions.allow.includes("command(tools/device-tests/agentctl delegation-check)"));
   assert.ok(settings.permissions.allow.includes("command(tools/device-tests/agentctl learn)"));
+  assert.ok(settings.permissions.allow.includes("command(tools/device-tests/agentctl capacity)"));
   assert.ok(settings.permissions.allow.includes("command(tools/device-tests/agentctl classic-plan)"));
   assert.ok(settings.permissions.allow.includes("command(tools/device-tests/agentctl inspect-installed)"));
   assert.ok(settings.permissions.allow.includes("command(tools/device-tests/agentctl screenshot)"));

@@ -460,7 +460,7 @@ function main() {
       snapshot,
       task,
       session
-    ], { cwd: task, timeout: 30000, env: { LS_PROJECT_ROOT: project } });
+    ], { cwd: task, timeout: 30000, env: { LS_PROJECT_ROOT: project, SAFE_AGY_COMPAT_CAPACITY: "6" } });
 
     const before = captureState(task);
     fs.writeFileSync(path.join(tempRoot, "before.json"), JSON.stringify(before));
@@ -493,6 +493,8 @@ function main() {
       GCM_INTERACTIVE: "Never",
       LS_PROJECT_ROOT: project,
       LS_POLICY_SNAPSHOT: snapshot,
+      LS_AGENT_ADMISSION_DIR: path.join(session, "admission"),
+      LS_RESOURCE_SNAPSHOT: "",
       SAFE_AGY_INFRA_DIR: infraDir
     };
     const cliIdentity = { sha256: cli.sha256, device: cli.device, inode: cli.inode };
@@ -584,6 +586,8 @@ function main() {
 
     const probeAudit = inspectProbeDelegations(streamFile, expectedProbes);
     const subagentInvocations = probeAudit.invocationCount;
+    const admissionState = JSON.parse(fs.readFileSync(path.join(session, "admission/state.json"), "utf8"));
+    if (admissionState.used !== subagentInvocations) hardFail("Native subagent invocations were not all intercepted by admission policy");
 
     const projectMcpConfigured = projectHasMcpServers(project);
     const warningClassification = classifyAntigravityWarnings(transcript, {

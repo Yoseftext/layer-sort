@@ -136,9 +136,13 @@ main() {
     fi
     return 0
   }
-  local MONITOR_PID=""
+  local MONITOR_PID="" CAPABILITY_PID=""
   on_exit() {
     local rc=$?
+    if [ -n "$CAPABILITY_PID" ]; then
+      kill "$CAPABILITY_PID" 2>/dev/null || true
+      wait "$CAPABILITY_PID" 2>/dev/null || true
+    fi
     if [ -n "$MONITOR_PID" ]; then
       kill "$MONITOR_PID" 2>/dev/null || true
       wait "$MONITOR_PID" 2>/dev/null || true
@@ -159,6 +163,7 @@ main() {
   if [ -n "$GODOT_BIN_DIR" ]; then export PATH="$GODOT_BIN_DIR:$PATH"; fi
   preflight
   node "$RUNTIME_HELPER" session "$SNAP_DIR" "$W" "$TMP" || fail "task grant unavailable"
+  export LS_AGENT_ADMISSION_DIR="$TMP/admission"
   CLI_SOURCE="${AGY_BIN:-agy}"
   AGY_CMD="$(node "$RUNTIME_HELPER" freeze-cli "$CLI_SOURCE" "$TMP")" || fail "could not pin CLI executable"
   export SAFE_AGY_SESSION_CLI="$AGY_CMD"
@@ -169,6 +174,11 @@ main() {
 
   state "$W" > "$TMP/before" || fail "before-state collection failed; agent not started"
   BUDGET="$(cat "$TMP/timeout")" || fail "missing session deadline"
+  # Scan the already verified CLI only when its local fingerprint changed.
+  if [ -f "$INFRA_DIR/tools/agents/capability_watch.py" ]; then
+    /usr/bin/python3 -I "$INFRA_DIR/tools/agents/capability_watch.py" scan >/dev/null 2>&1 &
+    CAPABILITY_PID=$!
+  fi
   # Advisory telemetry is private to this task; failure never blocks the task.
   if [ -f "$INFRA_DIR/tools/agents/resource_monitor.py" ]; then
     export LS_RESOURCE_SNAPSHOT="$TMP/resource-monitor.json"
