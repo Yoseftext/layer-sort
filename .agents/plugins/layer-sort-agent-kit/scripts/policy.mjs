@@ -1022,7 +1022,8 @@ function evaluateRunCommand(payload, taskWriteAllowlists) {
       commandArgs.slice(1).join(" ").length <= 1400 &&
       commandArgs.slice(1).every(token => /^[A-Za-z0-9_./-]{1,240}$/.test(token) && !token.startsWith("-"));
     const learning = active === cwd && grant && commandArgs[0] === "learn" && (
-      (commandArgs.length === 2 && commandArgs[1] === "recent") ||
+      (commandArgs[1] === "recent" && (commandArgs.length === 2 ||
+       (commandArgs.length === 3 && ["agents", "game", "device", "tooling"].includes(commandArgs[2])))) ||
       (commandArgs.length === 7 && commandArgs[1] === "record" &&
        /^[A-Z][A-Z0-9-]{2,63}$/.test(commandArgs[2]) &&
        ["agents", "game", "device", "tooling"].includes(commandArgs[3]) &&

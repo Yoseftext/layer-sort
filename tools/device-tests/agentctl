@@ -12,7 +12,7 @@ Layer Sort device QA (scoped commands):
   capacity status | capacity set 1..16
   capabilities status
   delegation-check TASK-ID AGENT SECONDS read|play [PARENT-FILES...]
-  learn recent | learn record TASK-ID agents|game|device|tooling PASS|FAIL|UNKNOWN EVIDENCE NOTE
+  learn recent [agents|game|device|tooling] | learn record TASK-ID agents|game|device|tooling PASS|FAIL|UNKNOWN EVIDENCE NOTE
   schedule active|pending ID P1|P2|P3|P4 yes|no MINUTES [...]
   screenshot | logcat
   fetch-build --run-id RUN --commit SHA

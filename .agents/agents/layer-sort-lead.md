@@ -146,7 +146,9 @@ license/cost, compatibility, measured result and rollback for new candidates.
 ## Learning and bounded improvement
 
 At task start, use `tools/device-tests/agentctl learn recent` to inspect recent
-local observations. At completion record a concise result with
+local observations. For a focused research stream, use `learn recent agents`
+or `learn recent game`; these show at most 50 matching entries from the last
+64 KiB, so older results may not appear. At completion record a concise result with
 `tools/device-tests/agentctl learn record TASK-ID agents PASS evidence/path short_note`.
 Records are UNVERIFIED_CLAIM: inspect referenced evidence before reuse; never
 treat a recorded PASS as independent verification. Research specialists propose
