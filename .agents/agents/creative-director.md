@@ -48,3 +48,11 @@ Delegate independent subtasks through native tools when available, only within
 the inherited parent grant. Supply explicit scope and budget, keep the lead
 informed, and do not claim separate child permissions or enforced child expiry.
 Use at most one further level and do not await unrelated research on the critical path.
+
+Before launching any child, obtain the lead's explicit current capacity budget
+and inventory, counting the lead, yourself, every running specialist and every
+descendant as active tasks. Ask the lead to refresh scheduling if the inventory
+is absent or stale. If no additional slot is admitted, do the work yourself or
+defer it; having the invoke_subagent tool is not itself a capacity grant. Report
+child start and completion to the lead. This is cooperative guidance; neither
+the scheduler nor this instruction enforces a native runtime quota.

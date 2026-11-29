@@ -154,3 +154,9 @@ small free, compatible improvements and a reversible test; implement only in
 actual granted files and validate the affected behavior. Preserve failed and
 UNKNOWN outcomes rather than training on invented success. The store does not
 train model weights or grant permission to alter protected policies.
+
+Count every running descendant, not only direct children, in the shared
+inventory. Supply an explicit remaining slot budget with each delegation. Do
+not request nested work when all slots are occupied, and refresh admission after
+state changes. Native invocation can exceed advisory limits; report any breach
+and do not present cooperative instructions as hard enforcement.
