@@ -7,6 +7,9 @@ import base64
 import binascii
 import importlib.util
 import json
+import os
+import stat
+import time
 import re
 import sys
 from pathlib import Path, PurePosixPath
@@ -123,10 +126,35 @@ def schedule(inv, advice):
     pause = [t['id'] for t in inv['active'] if t['priority'] == 'P3'][:excess]
     return {'status': 'ADVISORY', 'capacity_including_main': cap, 'admitted': admitted,
             'deferred': deferred, 'pause_candidates': pause, 'unknowns': unknowns,
+            'resource_source': advice.get('source', 'unknown') if isinstance(advice, dict) else 'unknown',
             'enforcement': 'cooperative; use native task control and agentctl device lock'}
 
 
+def read_cached_advice(filename):
+    """Trust only a fresh, private regular session sample; otherwise re-sample."""
+    try:
+        fd = os.open(filename, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0))
+        with os.fdopen(fd, 'rb') as handle:
+            info = os.fstat(handle.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077 or info.st_size > 65536:
+                return None
+            sample = json.load(handle)
+        age = time.time() - sample['captured_at']
+        if sample['version'] != 1 or not isinstance(age, (int, float)) or not -5 <= age <= 45:
+            return None
+        advice = sample['advice']
+        rec = advice['recommendation']
+        if type(rec['parallel_tasks_including_main']) is not int or not 1 <= rec['parallel_tasks_including_main'] <= 16 or not isinstance(rec['unknowns'], list) or any(not isinstance(x, str) for x in rec['unknowns']):
+            return None
+        return advice
+    except (OSError, ValueError, KeyError, TypeError, OverflowError):
+        return None
+
+
 def local_advice():
+    cached = read_cached_advice(os.environ.get('LS_RESOURCE_SNAPSHOT', ''))
+    if cached is not None:
+        return {**cached, 'source': 'session_monitor'}
     try:
         path = ROOT / '.agents/plugins/layer-sort-agent-kit/scripts/resource_snapshot.py'
         spec = importlib.util.spec_from_file_location('resource_snapshot', path)
@@ -141,7 +169,7 @@ def local_advice():
             rec['unknowns'].append('cpu_capacity')
         if observation['memory'].get('host_available_bytes') is None:
             rec['unknowns'].append('host_available_memory')
-        return {'recommendation': rec}
+        return {'recommendation': rec, 'source': 'direct'}
     except Exception:
         return None
 

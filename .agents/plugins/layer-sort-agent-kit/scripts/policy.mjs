@@ -1021,6 +1021,13 @@ function evaluateRunCommand(payload, taskWriteAllowlists) {
       commandArgs.length >= 2 && commandArgs.length <= 60 &&
       commandArgs.slice(1).join(" ").length <= 1400 &&
       commandArgs.slice(1).every(token => /^[A-Za-z0-9_./-]{1,240}$/.test(token) && !token.startsWith("-"));
+    const learning = active === cwd && grant && commandArgs[0] === "learn" && (
+      (commandArgs.length === 2 && commandArgs[1] === "recent") ||
+      (commandArgs.length === 7 && commandArgs[1] === "record" &&
+       /^[A-Z][A-Z0-9-]{2,63}$/.test(commandArgs[2]) &&
+       ["agents", "game", "device", "tooling"].includes(commandArgs[3]) &&
+       ["PASS", "FAIL", "UNKNOWN"].includes(commandArgs[4]) &&
+       isSafeTaskRelativeFile(commandArgs[5]) && /^[A-Za-z0-9_-]{1,120}$/.test(commandArgs[6])));
     const play = active === cwd && playGrant && (
       (commandArgs.length === 1 && ["game-open", "game-capture", "game-finish"].includes(commandArgs[0])) ||
       (commandArgs.length === 6 && commandArgs[0] === "game-classic" &&
@@ -1034,7 +1041,7 @@ function evaluateRunCommand(payload, taskWriteAllowlists) {
       (commandArgs.length === 3 && commandArgs[0] === "game-tap" &&
        /^(0|[1-9][0-9]{0,2})$/.test(commandArgs[1]) && Number(commandArgs[1]) < 720 &&
        /^(0|[1-9][0-9]{0,3})$/.test(commandArgs[2]) && Number(commandArgs[2]) < 1600));
-    return actual === expected && (readOnlyDeviceAction || classicPlan || fetchBuild || capture || play || delegationCheck || scheduleAdvice)
+    return actual === expected && (readOnlyDeviceAction || classicPlan || fetchBuild || capture || play || delegationCheck || scheduleAdvice || learning)
       ? allow()
       : deny("Only scoped device operations through agentctl are allowed.");
   }

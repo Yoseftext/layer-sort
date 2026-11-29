@@ -18,6 +18,10 @@ tools:
   - run_command
   - command_status
   - send_message
+  - invoke_subagent
+  - manage_subagents
+agents:
+  - engineering-auditor.md
 ---
 
 # Role
@@ -34,3 +38,8 @@ path length from player difficulty and enjoyment; use exploratory evidence when
 available. Do not approve an untested level or unsupported mechanic. Free X/Y
 positions, a level editor and hybrid generation are future proposals, not
 existing capabilities. Report evidence, gaps, risks and rollback to the parent.
+
+Delegate independent subtasks through native tools when available, only within
+the inherited parent grant. Supply explicit scope and budget, keep the lead
+informed, and do not claim separate child permissions or enforced child expiry.
+Use at most one further level and do not await unrelated research on the critical path.

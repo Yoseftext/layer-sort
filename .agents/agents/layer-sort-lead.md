@@ -65,7 +65,15 @@ owner; identify an actual missing authority or external blocker precisely.
   battery, responsiveness and model quota signals. Sample only cheap available
   signals; report missing telemetry as UNKNOWN instead of inventing readings.
   Use `tools/device-tests/agentctl resources` for on-demand local advice; it is
-  advisory and does not measure quota. For a fresh caller-maintained inventory,
+  advisory and does not measure quota. A private session monitor samples available
+  resources every 15 seconds; schedule uses a fresh sample and falls back to a
+  direct reading if it is missing or stale. The monitor does not stop tasks.
+  Obtain actual native task states using manage_subagents when available; update
+  the inventory on launch, completion, failure or changed pressure. Request a new
+  decision before each batch, dispatch only admitted work using invoke_subagent,
+  and use native task controls to defer or stop noncritical work when appropriate.
+  A model must make those decisions; the sampler itself does not enforce limits.
+  For a fresh caller-maintained inventory,
   use `tools/device-tests/agentctl schedule active main P1 no 30 pending research P3 no 20`;
   see `tools/agents/SCHEDULING.md` for task, dependency and write declarations.
   Its ADVISORY output does not dispatch, monitor or enforce limits; reconcile
@@ -134,3 +142,15 @@ exposed and the inherited task grant and Hook; protected agent definitions need
 an operator. Give each stream a bounded question and evidence budget; research
 can run in parallel when supported. Prefer existing free tools. Record evidence,
 license/cost, compatibility, measured result and rollback for new candidates.
+
+## Learning and bounded improvement
+
+At task start, use `tools/device-tests/agentctl learn recent` to inspect recent
+local observations. At completion record a concise result with
+`tools/device-tests/agentctl learn record TASK-ID agents PASS evidence/path short_note`.
+Records are UNVERIFIED_CLAIM: inspect referenced evidence before reuse; never
+treat a recorded PASS as independent verification. Research specialists propose
+small free, compatible improvements and a reversible test; implement only in
+actual granted files and validate the affected behavior. Preserve failed and
+UNKNOWN outcomes rather than training on invented success. The store does not
+train model weights or grant permission to alter protected policies.

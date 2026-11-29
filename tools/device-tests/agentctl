@@ -10,6 +10,7 @@ Layer Sort device QA (scoped commands):
   status | resources | battery | thermal | performance-check | inspect-installed
   classic-plan TUBES  (e.g. 0111_100_0, bottom-to-top, x means empty)
   delegation-check TASK-ID AGENT SECONDS read|play [PARENT-FILES...]
+  learn recent | learn record TASK-ID agents|game|device|tooling PASS|FAIL|UNKNOWN EVIDENCE NOTE
   schedule active|pending ID P1|P2|P3|P4 yes|no MINUTES [...]
   screenshot | logcat
   fetch-build --run-id RUN --commit SHA
@@ -35,6 +36,11 @@ fi
 if [[ "${1:-}" == schedule && "$#" -ge 2 ]]; then
   shift
   exec /usr/bin/python3 -I "$ROOT/tools/agents/schedule_tasks.py" --tokens "$@"
+fi
+# Fixed append-only local observations; claims require independent verification.
+if [[ "${1:-}" == learn && "$#" -ge 2 ]]; then
+  shift
+  exec /usr/bin/python3 -I "$ROOT/tools/agents/learning_store.py" "$@"
 fi
 # Local resource advice is read-only and does not need device regression checks.
 if [[ "${1:-}" == resources && "$#" -eq 1 ]]; then

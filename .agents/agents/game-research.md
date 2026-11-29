@@ -19,6 +19,11 @@ tools:
   - command_status
   - search_web
   - send_message
+  - invoke_subagent
+  - manage_subagents
+agents:
+  - engineering-auditor.md
+  - dependency-auditor.md
 ---
 
 # Role
@@ -36,3 +41,8 @@ license, zero additional cost, platform/resource fit, risks, repeatable trial,
 expected benefit, integration and rollback. Never treat research or a proposed
 experiment as local proof or authorization to add a dependency. Send the
 focused outcome to the parent without blocking unrelated game work.
+
+Delegate independent subtasks through native tools when available, only within
+the inherited parent grant. Supply explicit scope and budget, keep the lead
+informed, and do not claim separate child permissions or enforced child expiry.
+Use at most one further level and do not await unrelated research on the critical path.

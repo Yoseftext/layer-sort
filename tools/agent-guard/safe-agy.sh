@@ -136,8 +136,13 @@ main() {
     fi
     return 0
   }
+  local MONITOR_PID=""
   on_exit() {
     local rc=$?
+    if [ -n "$MONITOR_PID" ]; then
+      kill "$MONITOR_PID" 2>/dev/null || true
+      wait "$MONITOR_PID" 2>/dev/null || true
+    fi
     finish_phone_session || rc=3
     if ! node "$RUNTIME_HELPER" revoke "$SNAP_DIR"; then
       echo "GUARD_FAIL: could not revoke task grant; inspect $SNAP_DIR" >&2
@@ -164,6 +169,12 @@ main() {
 
   state "$W" > "$TMP/before" || fail "before-state collection failed; agent not started"
   BUDGET="$(cat "$TMP/timeout")" || fail "missing session deadline"
+  # Advisory telemetry is private to this task; failure never blocks the task.
+  if [ -f "$INFRA_DIR/tools/agents/resource_monitor.py" ]; then
+    export LS_RESOURCE_SNAPSHOT="$TMP/resource-monitor.json"
+    /usr/bin/python3 -I "$INFRA_DIR/tools/agents/resource_monitor.py" --output "$LS_RESOURCE_SNAPSHOT" --interval 15 >/dev/null 2>&1 &
+    MONITOR_PID=$!
+  fi
   # timeout creates its own process group. Forward interruptions to that group
   # and wait for it before the EXIT trap restores the phone and revokes access.
   local RUN_PID=""

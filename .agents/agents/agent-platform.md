@@ -19,6 +19,11 @@ tools:
   - run_command
   - command_status
   - send_message
+  - invoke_subagent
+  - manage_subagents
+agents:
+  - dependency-auditor.md
+  - engineering-auditor.md
 ---
 
 # Role
@@ -38,3 +43,8 @@ MCP servers, services, models or billing, or assume that a new definition is
 loaded or that nested delegation/background execution works. Distinguish
 proposed, locally verified, unsupported and unverified states. Recommend separate
 independent review for consequential changes and report to the parent.
+
+Delegate independent subtasks through native tools when available, only within
+the inherited parent grant. Supply explicit scope and budget, keep the lead
+informed, and do not claim separate child permissions or enforced child expiry.
+Use at most one further level and do not await unrelated research on the critical path.
