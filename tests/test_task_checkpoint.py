@@ -1,0 +1,79 @@
+import copy
+import importlib.util
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+MODULE = Path(__file__).resolve().parents[1] / 'tools/agents/task_checkpoint.py'
+spec = importlib.util.spec_from_file_location('task_checkpoint', MODULE)
+checkpoint = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(checkpoint)
+
+
+def inventory():
+    task = {'id': 'WORK-1', 'priority': 'P2', 'phone_mutation': True,
+            'writes': ['tree:src/file'], 'depends_on': [], 'minutes': 10}
+    pending = {'id': 'WORK-2', 'priority': 'P3', 'phone_mutation': False,
+               'writes': [], 'depends_on': ['WORK-1'], 'minutes': 5}
+    return {'active': [task], 'pending': [pending], 'completed': ['OLD-1'], 'stop': False}
+
+
+class CheckpointTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.head = patch.object(checkpoint, 'git_head', return_value='a' * 40)
+        self.head.start()
+        self.addCleanup(self.head.stop)
+
+    def test_interrupted_work_needs_reconciliation_and_is_not_replayed(self):
+        checkpoint.save(self.root, 'session1', inventory())
+        plan = checkpoint.inspect(self.root, 'session1')
+        self.assertEqual(plan['status'], 'RECONCILIATION_REQUIRED')
+        self.assertEqual(plan['unresolved_active'], ['WORK-1'])
+        self.assertEqual(plan['inventory'], inventory())
+        self.assertEqual(plan['execution'], 'NONE')
+        self.assertEqual(plan['verification'], 'UNVERIFIED_CLAIMS')
+        self.assertTrue(plan['head_matches'])
+
+    def test_changed_head_never_authorizes_resume(self):
+        checkpoint.save(self.root, 'session1', inventory())
+        with patch.object(checkpoint, 'git_head', return_value='b' * 40):
+            plan = checkpoint.inspect(self.root, 'session1')
+        self.assertFalse(plan['head_matches'])
+        self.assertEqual(plan['status'], 'RECONCILIATION_REQUIRED')
+
+    def test_new_checkpoint_is_immutable_and_invalid_inventory_is_rejected(self):
+        checkpoint.save(self.root, 'session1', inventory())
+        with self.assertRaises(FileExistsError):
+            checkpoint.save(self.root, 'session1', inventory())
+        invalid = copy.deepcopy(inventory())
+        invalid['active'][0]['id'] = '../escape'
+        with self.assertRaises(ValueError):
+            checkpoint.save(self.root, 'session2', invalid)
+        with self.assertRaises(ValueError):
+            checkpoint.inspect(self.root, '../escape')
+
+    def test_tampered_or_symlink_checkpoint_is_rejected(self):
+        checkpoint.save(self.root, 'session1', inventory())
+        target = self.root / '.runtime/agent-evidence/checkpoints/session1.json'
+        target.write_text('{"version":1}')
+        with self.assertRaises(ValueError):
+            checkpoint.inspect(self.root, 'session1')
+        (target.parent / 'session2.json').symlink_to(target)
+        with self.assertRaises(OSError):
+            checkpoint.inspect(self.root, 'session2')
+
+    def test_no_active_tasks_still_requires_manual_review(self):
+        inv = inventory()
+        inv['active'] = []
+        checkpoint.save(self.root, 'session1', inv)
+        plan = checkpoint.inspect(self.root, 'session1')
+        self.assertEqual(plan['status'], 'MANUAL_REVIEW')
+        self.assertEqual(plan['execution'], 'NONE')
+
+
+if __name__ == '__main__':
+    unittest.main()

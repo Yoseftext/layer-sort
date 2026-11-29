@@ -35,3 +35,15 @@ During guarded agent sessions a private background sampler refreshes local resou
 The guarded session also has a conservative admission limit: `agentctl capacity status` or `agentctl capacity set N` (1..16 including the lead). An accepted native subagent invocation reserves a slot through session end, including failed or finished children. This cannot free slots based on the native dispatch return and is not a live task counter. A changed cap cannot be less than the lead plus already reserved slots. Capacity changes are limited by the native hook conversation ID to the first conversation that admitted an agent or set capacity. Other child permissions still inherit the parent grant.
 
 For each admission, a private fresh resource sample can lower the effective limit below the configured capacity. A missing or stale sample falls back to the configured capacity. This prevents new admissions under pressure but does not automatically stop running work.
+
+## Checkpoint and manual recovery
+
+Save the current operator-supplied inventory before a planned pause when possible:
+
+```sh
+python3 tools/agents/task_checkpoint.py save pause-01 --tokens active WORK-1 P2 no 10 pending WORK-2 P3 no 5 depends WORK-2 WORK-1
+python3 tools/agents/task_checkpoint.py inspect pause-01
+python3 tools/agents/learning_store.py recent agents
+```
+
+`save` also accepts the scheduler's `--request` base64url inventory. Each checkpoint is a new, private local file under `.runtime/agent-evidence/checkpoints/`; IDs cannot be reused. It captures the claimed inventory, repository HEAD and capture time. `inspect` preserves `stop`, pending work, dependencies and completed claims and identifies every formerly active task as unresolved. A changed HEAD also requires reconciliation. The output is advisory and never starts, stops, resumes, or grants access to any task. Even with no active tasks or a matching HEAD, review task state, working-tree changes and side effects before manually scheduling anything. A checkpoint does not prove that a process stopped, a side effect did or did not happen, an inventory is current, or a completed task passed. Reconcile the native task state and external effects first; do not repeat uncertain work. If appropriate, close the old grant and prepare a fresh task through the existing guard workflow, subject to its normal checks. Read the learning store separately for context: entries remain unverified claims, not proof or automatic authorization. The checkpoint is local state, not a tamper-proof audit record; HEAD comparison does not inspect uncommitted changes or other worktrees.

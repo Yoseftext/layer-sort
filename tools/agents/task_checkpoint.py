@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""Save scheduler context for manual recovery; never start or replay work."""
+import argparse
+import datetime
+import importlib.util
+import json
+import os
+from pathlib import Path
+import re
+import stat
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+_spec = importlib.util.spec_from_file_location('schedule_tasks', Path(__file__).with_name('schedule_tasks.py'))
+scheduler = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(scheduler)
+NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,63}\Z')
+HEAD = re.compile(r'[0-9a-f]{40}\Z')
+MAX_BYTES = 65536
+
+
+def git_head(root):
+    result = subprocess.run(['git', '-C', str(root), 'rev-parse', '--verify', 'HEAD'],
+                            capture_output=True, text=True, check=True, timeout=10)
+    head = result.stdout.strip()
+    if not HEAD.fullmatch(head):
+        raise ValueError('invalid repository HEAD')
+    return head
+
+
+def _directory(root):
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    fd = os.open(root, flags)
+    try:
+        for component in ('.runtime', 'agent-evidence', 'checkpoints'):
+            try:
+                os.mkdir(component, mode=0o700, dir_fd=fd)
+            except FileExistsError:
+                pass
+            child = os.open(component, flags, dir_fd=fd)
+            os.close(fd)
+            fd = child
+        return fd
+    except Exception:
+        os.close(fd)
+        raise
+
+
+def _name(name):
+    if not isinstance(name, str) or not NAME.fullmatch(name):
+        raise ValueError('invalid checkpoint ID')
+    return name + '.json'
+
+
+def save(root, name, inventory):
+    filename = _name(name)
+    scheduler.validate(inventory)
+    data = {'version': 1, 'head': git_head(root), 'inventory': inventory,
+            'captured_at': datetime.datetime.now(datetime.timezone.utc).isoformat()}
+    encoded = (json.dumps(data, separators=(',', ':')) + '\n').encode()
+    if len(encoded) > MAX_BYTES:
+        raise ValueError('checkpoint too large')
+    directory = _directory(root)
+    try:
+        fd = os.open(filename, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=directory)
+        try:
+            with os.fdopen(fd, 'wb') as handle:
+                handle.write(encoded)
+                handle.flush()
+                os.fsync(handle.fileno())
+        except Exception:
+            os.unlink(filename, dir_fd=directory)
+            raise
+    finally:
+        os.close(directory)
+    return {'status': 'SAVED', 'checkpoint': name, 'verification': 'UNVERIFIED_CLAIMS'}
+
+
+def inspect(root, name):
+    filename = _name(name)
+    directory = _directory(root)
+    try:
+        fd = os.open(filename, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=directory)
+    finally:
+        os.close(directory)
+    with os.fdopen(fd, 'rb') as handle:
+        info = os.fstat(handle.fileno())
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or
+                info.st_mode & 0o077 or info.st_nlink != 1 or info.st_size > MAX_BYTES):
+            raise ValueError('checkpoint must be a private owned regular file')
+        data = json.loads(handle.read(MAX_BYTES + 1), object_pairs_hook=scheduler.unique_object)
+    if (not isinstance(data, dict) or set(data) != {'version', 'head', 'inventory', 'captured_at'} or
+            type(data['version']) is not int or data['version'] != 1 or
+            not isinstance(data['head'], str) or not HEAD.fullmatch(data['head']) or
+            not isinstance(data['captured_at'], str) or len(data['captured_at']) > 64):
+        raise ValueError('invalid checkpoint')
+    scheduler.validate(data['inventory'])
+    unresolved = [task['id'] for task in data['inventory']['active']]
+    head_matches = git_head(root) == data['head']
+    return {'status': 'RECONCILIATION_REQUIRED' if unresolved or not head_matches else 'MANUAL_REVIEW',
+            'checkpoint': name, 'captured_at': data['captured_at'], 'captured_head': data['head'],
+            'head_matches': head_matches, 'unresolved_active': unresolved,
+            'inventory': data['inventory'], 'execution': 'NONE', 'verification': 'UNVERIFIED_CLAIMS',
+            'next_step': 'Inspect task state and side effects; prepare a fresh task only after reconciliation.'}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest='action', required=True)
+    put = sub.add_parser('save')
+    put.add_argument('id')
+    group = put.add_mutually_exclusive_group(required=True)
+    group.add_argument('--tokens', nargs='+')
+    group.add_argument('--request')
+    get = sub.add_parser('inspect')
+    get.add_argument('id')
+    args = parser.parse_args()
+    try:
+        if args.action == 'save':
+            inv = scheduler.parse_tokens(args.tokens) if args.tokens is not None else scheduler.decode_request(args.request)
+            result = save(ROOT, args.id, inv)
+        else:
+            result = inspect(ROOT, args.id)
+        print(json.dumps(result, sort_keys=True))
+        return 0
+    except (OSError, ValueError, json.JSONDecodeError, subprocess.SubprocessError) as error:
+        print(json.dumps({'status': 'FAIL', 'error': str(error)}))
+        return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())
