@@ -1018,7 +1018,7 @@ function evaluateRunCommand(payload, taskWriteAllowlists) {
       (commandArgs[4] === "read" || (commandArgs[4] === "play" && playGrant)) &&
       new Set(commandArgs.slice(5)).size === commandArgs.slice(5).length &&
       commandArgs.slice(5).every(file => isSafeTaskRelativeFile(file) && grant.files.includes(file));
-    // Read-only scheduling advice, using the scheduler's bounded token parser.
+    // Bounded scheduling advice also saves a private advisory checkpoint.
     const scheduleAdvice = active === cwd && grant && commandArgs[0] === "schedule" &&
       commandArgs.length >= 2 && commandArgs.length <= 60 &&
       commandArgs.slice(1).join(" ").length <= 1400 &&
@@ -1026,6 +1026,7 @@ function evaluateRunCommand(payload, taskWriteAllowlists) {
     // Preserve only bounded scheduler context; checkpoint inspection never resumes work.
     const checkpoint = active === cwd && grant && commandArgs[0] === "checkpoint" &&
       /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(commandArgs[2] || "") && (
+        (commandArgs[1] === "automatic" && commandArgs[2] === "status" && commandArgs.length === 3) ||
         (commandArgs[1] === "inspect" && commandArgs.length === 3) ||
         (commandArgs[1] === "save" && commandArgs.length >= 4 && commandArgs.length <= 62 &&
           commandArgs.slice(3).join(" ").length <= 1400 &&

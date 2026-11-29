@@ -269,6 +269,20 @@ def capability_notice(root):
             os.close(fd)
 
 
+
+def checkpoint_inventory(inventory):
+    """Best effort only: failure must not alter the scheduling decision."""
+    try:
+        path = ROOT / 'tools/agents/task_checkpoint.py'
+        spec = importlib.util.spec_from_file_location('task_checkpoint', path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.save_latest(ROOT, inventory)
+        return {'status': 'SAVED', 'id': 'automatic', 'verification': 'UNVERIFIED_CLAIMS'}
+    except Exception:
+        return {'status': 'UNAVAILABLE', 'id': 'automatic', 'verification': 'UNVERIFIED_CLAIMS'}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group(required=True)
@@ -278,6 +292,7 @@ def main():
     try:
         inventory = decode_request(args.request) if args.request is not None else parse_tokens(args.tokens)
         result = schedule(inventory, local_advice())
+        result['checkpoint'] = checkpoint_inventory(inventory)
         notice = capability_notice(ROOT)
         if notice is not None:
             result['capability_notice'] = notice

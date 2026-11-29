@@ -1,6 +1,6 @@
 # On-demand scheduling advice
 
-`tools/agents/schedule_tasks.py` is a small cooperative admission helper for a lead using native Antigravity task operations. It does not launch, stop, monitor, queue, reserve or lock anything. It reads the existing local resource snapshot on demand and maintains no state. A decision is valid only for the supplied inventory and snapshot; collect fresh state before launching. Output is advice, not a permission grant, and is not proof that a native agent, model quota, phone or resource is available. Honor all existing policy and permission checks. Phone work must still use the existing `agentctl` device-session lock and grants; this helper's phone claim never replaces that lock. Native runtime enforcement and integrations are not established by these tests.
+`tools/agents/schedule_tasks.py` is a small cooperative admission helper for a lead using native Antigravity task operations. It does not launch, stop, monitor, queue, reserve or lock anything. It reads the existing local resource snapshot on demand and attempts to save the supplied inventory as a local checkpoint. A decision is valid only for the supplied inventory and snapshot; collect fresh state before launching. Output is advice, not a permission grant, and is not proof that a native agent, model quota, phone or resource is available. Honor all existing policy and permission checks. Phone work must still use the existing `agentctl` device-session lock and grants; this helper's phone claim never replaces that lock. Native runtime enforcement and integrations are not established by these tests.
 
 ## Request
 
@@ -37,6 +37,8 @@ The guarded session also has a conservative admission limit: `agentctl capacity 
 For each admission, a private fresh resource sample can lower the effective limit below the configured capacity. A missing or stale sample falls back to the configured capacity. This prevents new admissions under pressure but does not automatically stop running work.
 
 ## Checkpoint and manual recovery
+
+Each successful scheduler decision attempts to atomically save the validated supplied inventory as the automatic checkpoint. The response includes `checkpoint.status` as `SAVED` or `UNAVAILABLE`; persistence failures and a busy writer do not change the scheduling recommendation. Inspect it with `tools/device-tests/agentctl checkpoint automatic status`. This is the last successfully published inventory, not a live task status. Concurrent requests are serialized with a nonblocking lock; a request that cannot acquire it skips saving, and scheduling calls need not complete in the same order as snapshots are published. A crash before publication leaves the previous snapshot; a crash may also leave an unused private temporary file. After a failed save, a crash, or concurrent scheduling, the automatic checkpoint may be stale or missing. A `SAVED` response only describes the write at that moment; a later request can replace it. The file is advisory and all contents are unverified claims. No automatic resume or task execution occurs. The automatic snapshot is separate from manually named checkpoints, including one named `latest`.
 
 Save the current inventory before a planned pause when possible; the lead can use the same bounded tokens through the existing wrapper:
 

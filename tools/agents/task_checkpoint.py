@@ -2,11 +2,13 @@
 """Save scheduler context for manual recovery; never start or replay work."""
 import argparse
 import datetime
+import fcntl
 import importlib.util
 import json
 import os
 from pathlib import Path
 import re
+import secrets
 import stat
 import subprocess
 import sys
@@ -77,8 +79,54 @@ def save(root, name, inventory):
     return {'status': 'SAVED', 'checkpoint': name, 'verification': 'UNVERIFIED_CLAIMS'}
 
 
+
+def save_latest(root, inventory):
+    """Atomically publish one validated scheduler inventory; never waits for another writer."""
+    scheduler.validate(inventory)
+    directory = _directory(root)
+    lock = None
+    temporary = None
+    try:
+        lock = os.open('.latest.lock', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600, dir_fd=directory)
+        info = os.fstat(lock)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or
+                info.st_mode & 0o077 or info.st_nlink != 1):
+            raise ValueError('checkpoint lock must be a private owned regular file')
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        data = {'version': 1, 'head': git_head(root), 'inventory': inventory,
+                'captured_at': datetime.datetime.now(datetime.timezone.utc).isoformat()}
+        encoded = (json.dumps(data, separators=(',', ':')) + '\n').encode()
+        if len(encoded) > MAX_BYTES:
+            raise ValueError('checkpoint too large')
+        temporary = '.latest-' + secrets.token_hex(16) + '.tmp'
+        fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=directory)
+        with os.fdopen(fd, 'wb') as handle:
+            handle.write(encoded)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, '.automatic.json', src_dir_fd=directory, dst_dir_fd=directory)
+        temporary = None
+        os.fsync(directory)
+    finally:
+        if temporary is not None:
+            try:
+                os.unlink(temporary, dir_fd=directory)
+            except FileNotFoundError:
+                pass
+        if lock is not None:
+            os.close(lock)
+        os.close(directory)
+
+
 def inspect(root, name):
-    filename = _name(name)
+    return _inspect(root, _name(name), name)
+
+
+def inspect_automatic(root):
+    return _inspect(root, '.automatic.json', 'automatic')
+
+
+def _inspect(root, filename, name):
     directory = _directory(root)
     try:
         fd = os.open(filename, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=directory)
@@ -115,13 +163,16 @@ def main():
     group.add_argument('--request')
     get = sub.add_parser('inspect')
     get.add_argument('id')
+    sub.add_parser('automatic')
     args = parser.parse_args()
     try:
         if args.action == 'save':
             inv = scheduler.parse_tokens(args.tokens) if args.tokens is not None else scheduler.decode_request(args.request)
             result = save(ROOT, args.id, inv)
-        else:
+        elif args.action == 'inspect':
             result = inspect(ROOT, args.id)
+        else:
+            result = inspect_automatic(ROOT)
         print(json.dumps(result, sort_keys=True))
         return 0
     except (OSError, ValueError, json.JSONDecodeError, subprocess.SubprocessError) as error:

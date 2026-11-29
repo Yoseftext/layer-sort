@@ -11,7 +11,7 @@ Layer Sort device QA (scoped commands):
   classic-plan TUBES  (e.g. 0111_100_0, bottom-to-top, x means empty)
   capacity status | capacity set 1..16
   capabilities status
-  checkpoint inspect ID | checkpoint save ID active|pending ID P1|P2|P3|P4 yes|no MINUTES [...]
+  checkpoint automatic status | checkpoint inspect ID | checkpoint save ID active|pending ID P1|P2|P3|P4 yes|no MINUTES [...]
   delegation-check TASK-ID AGENT SECONDS read|play [PARENT-FILES...]
   learn recent [agents|game|device|tooling] | learn record TASK-ID agents|game|device|tooling PASS|FAIL|UNKNOWN EVIDENCE NOTE
   schedule active|pending ID P1|P2|P3|P4 yes|no MINUTES [...]
@@ -49,6 +49,9 @@ fi
 if [[ "${1:-}" == checkpoint && "$#" -ge 3 ]]; then
   shift
   action="$1"; checkpoint_id="$2"; shift 2
+  if [[ "$action" == automatic && "$checkpoint_id" == status && "$#" -eq 0 ]]; then
+    exec /usr/bin/python3 -I "$ROOT/tools/agents/task_checkpoint.py" automatic
+  fi
   if [[ "$action" == inspect && "$#" -eq 0 ]]; then
     exec /usr/bin/python3 -I "$ROOT/tools/agents/task_checkpoint.py" inspect "$checkpoint_id"
   fi
