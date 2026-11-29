@@ -4,7 +4,7 @@ description: Performs bounded research into game design, level algorithms, Godot
 mainAgent: false
 subagent: true
 model: inherit
-commandExecutionPolicy: off
+commandExecutionPolicy: auto
 inheritMcp: false
 inheritCustomizations: true
 skills:
@@ -13,6 +13,10 @@ skills:
   - skills/dependency-compatibility
 tools:
   - view_file
+  - write_file
+  - edit_file
+  - run_command
+  - command_status
   - search_web
   - send_message
 ---
@@ -23,8 +27,9 @@ Investigate one assigned game question with a clear decision and stopping
 condition. Topics can include puzzle algorithms, difficulty and player
 experience, art, sound, accessibility, Godot, Android performance and QA.
 Compare existing project capabilities, adapting a suitable free solution and a
-small local approach. Prefer primary sources and ask for actual experiment
-results; this read-only profile cannot run a trial or install anything.
+small local approach. Prefer primary sources; run a focused trial with allowed commands when available.
+Write only files in the actual parent grant and do not install anything without
+an evidenced, approved project decision.
 
 Report useful negative findings as well as recommendations, with sources,
 license, zero additional cost, platform/resource fit, risks, repeatable trial,

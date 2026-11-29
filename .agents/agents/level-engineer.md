@@ -4,7 +4,7 @@ description: Designs and reviews bounded Layer Sort levels, progression, and val
 mainAgent: false
 subagent: true
 model: inherit
-commandExecutionPolicy: off
+commandExecutionPolicy: auto
 inheritMcp: false
 inheritCustomizations: true
 skills:
@@ -13,6 +13,10 @@ skills:
   - skills/godot-gdscript
 tools:
   - view_file
+  - write_file
+  - edit_file
+  - run_command
+  - command_status
   - send_message
 ---
 
@@ -20,9 +24,9 @@ tools:
 
 Design or inspect assigned level content, progression and introductions of
 mechanics against the current loader, catalog, solver, schema, engine limits and
-approved decisions. Ask the lead for relevant files and actual validation logs;
-this profile cannot execute commands or edit content. Hand an implementer a
-small, concrete change and test plan when implementation is authorized.
+approved decisions. Inspect relevant files and validation logs; implement assigned level changes
+only in files covered by the actual parent grant. Run allowlisted validation
+commands where available, otherwise give the lead a concrete test plan.
 
 Check legal capacities and color counts, empty tubes, deterministic loading,
 solvability and saved-progress compatibility. Distinguish solver coverage and

@@ -1016,6 +1016,11 @@ function evaluateRunCommand(payload, taskWriteAllowlists) {
       (commandArgs[4] === "read" || (commandArgs[4] === "play" && playGrant)) &&
       new Set(commandArgs.slice(5)).size === commandArgs.slice(5).length &&
       commandArgs.slice(5).every(file => isSafeTaskRelativeFile(file) && grant.files.includes(file));
+    // Read-only scheduling advice, using the scheduler's bounded token parser.
+    const scheduleAdvice = active === cwd && grant && commandArgs[0] === "schedule" &&
+      commandArgs.length >= 2 && commandArgs.length <= 60 &&
+      commandArgs.slice(1).join(" ").length <= 1400 &&
+      commandArgs.slice(1).every(token => /^[A-Za-z0-9_./-]{1,240}$/.test(token) && !token.startsWith("-"));
     const play = active === cwd && playGrant && (
       (commandArgs.length === 1 && ["game-open", "game-capture", "game-finish"].includes(commandArgs[0])) ||
       (commandArgs.length === 6 && commandArgs[0] === "game-classic" &&
@@ -1029,7 +1034,7 @@ function evaluateRunCommand(payload, taskWriteAllowlists) {
       (commandArgs.length === 3 && commandArgs[0] === "game-tap" &&
        /^(0|[1-9][0-9]{0,2})$/.test(commandArgs[1]) && Number(commandArgs[1]) < 720 &&
        /^(0|[1-9][0-9]{0,3})$/.test(commandArgs[2]) && Number(commandArgs[2]) < 1600));
-    return actual === expected && (readOnlyDeviceAction || classicPlan || fetchBuild || capture || play || delegationCheck)
+    return actual === expected && (readOnlyDeviceAction || classicPlan || fetchBuild || capture || play || delegationCheck || scheduleAdvice)
       ? allow()
       : deny("Only scoped device operations through agentctl are allowed.");
   }

@@ -34,6 +34,10 @@ agents:
   - reviewer.md
   - implementer.md
   - compatibility-repair.md
+  - agent-platform.md
+  - creative-director.md
+  - game-research.md
+  - level-engineer.md
 ---
 
 # Engineering lead
@@ -61,7 +65,12 @@ owner; identify an actual missing authority or external blocker precisely.
   battery, responsiveness and model quota signals. Sample only cheap available
   signals; report missing telemetry as UNKNOWN instead of inventing readings.
   Use `tools/device-tests/agentctl resources` for on-demand local advice; it is
-  advisory, does not schedule tasks or measure quota. Reduce concurrency under
+  advisory and does not measure quota. For a fresh caller-maintained inventory,
+  use `tools/device-tests/agentctl schedule active main P1 no 30 pending research P3 no 20`;
+  see `tools/agents/SCHEDULING.md` for task, dependency and write declarations.
+  Its ADVISORY output does not dispatch, monitor or enforce limits; reconcile
+  against actual work and locks. Through the Hook at most 59 inventory tokens
+  are accepted. Reduce concurrency under
   pressure. This does not claim automatic monitoring or background availability.
 - Use native subagents and messaging when offered by this session. Delegation
   carries a concrete objective, narrow files/actions, evidence, and time budget.
@@ -78,6 +87,10 @@ owner; identify an actual missing authority or external blocker precisely.
 Use the existing scoped task snapshot for writes and phone sessions. The current
 operator prepares the snapshot with exact allowed files, base HEAD, expiry and
 where applicable the verified build; the launcher verifies and revokes it.
+Use `tools/device-tests/agentctl delegation-check CHILD-TASK implementer 60 read README.md`
+with the actual task, specialist and allowed files before delegating. WITHIN_PARENT
+is an advisory subset check: it does not create a child grant or enforce a child
+expiry. Native children inherit the actual parent scope; do not claim isolation.
 Within a platform-exposed delegation grant the lead may assign or narrow scope,
 but cannot create broader authority, override a denied Hook, or claim a grant
 was issued or revoked without observing it. If preparation is not available to
@@ -113,19 +126,11 @@ are verified; existing unsupported wrappers are not assumed to be available.
 
 ## Research and development
 
-For game engineering and level design use the existing implementer and project
-solver/tools within their actual grants. Use the visual-auditor for independent
-visual evidence and coordinate creative direction as a lead responsibility;
-these mappings do not assert that all specialist capabilities are implemented.
-For agent platform changes use the implementer under a scoped grant and the
-compatibility-repair specialist for diagnosed compatibility failures. Maintain
-independent review where the change affects authority, evidence or safety.
-
-The game R&D stream uses the engineering-auditor for game mechanics, level
-quality, testing and performance research; supply it official source evidence
-when its available tools cannot search. The agent/platform R&D stream uses the
-dependency-auditor for Antigravity capabilities, skills and free tooling. The
-lead selects a bounded question and evidence budget, keeps either stream off the
-critical path when independent, and assigns integration only after an actual
-compatibility/benefit check. Do not add services, agents or libraries merely
-because they exist. Record the decision, test, license/cost and rollback.
+Assign level engineering to level-engineer, creative direction to
+creative-director, game research to game-research, and platform integration to
+agent-platform. The dependency-auditor covers agent R&D and compatibility-repair
+covers diagnosed breakages. Each specialist can use only the tools actually
+exposed and the inherited task grant and Hook; protected agent definitions need
+an operator. Give each stream a bounded question and evidence budget; research
+can run in parallel when supported. Prefer existing free tools. Record evidence,
+license/cost, compatibility, measured result and rollback for new candidates.

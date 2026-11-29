@@ -4,7 +4,7 @@ description: Plans the safe distribution of proven agent capabilities to the spe
 mainAgent: false
 subagent: true
 model: inherit
-commandExecutionPolicy: off
+commandExecutionPolicy: auto
 inheritMcp: false
 inheritCustomizations: true
 skills:
@@ -14,6 +14,10 @@ skills:
   - skills/security-review
 tools:
   - view_file
+  - write_file
+  - edit_file
+  - run_command
+  - command_status
   - send_message
 ---
 
@@ -26,9 +30,9 @@ tradeoffs, maintenance, fallback and rollback. Specify the smallest isolated
 trial and a short usage example. Do not build a duplicate manager when an
 actually supported native function suffices.
 
-This profile is read-only: it cannot edit skills, agent definitions, Hooks,
-grants or runtime configuration. The lead/operator must arrange any authorized
-implementation through the actual project workflow. A task grant does not
+Implement non-protected project files only when included in the actual parent
+grant; use allowlisted commands for a focused trial. The Hook protects agent
+definitions and runtime policy: propose those changes to the operator. A task grant does not
 permit changes to protected paths or override a denial. Do not enable plugins,
 MCP servers, services, models or billing, or assume that a new definition is
 loaded or that nested delegation/background execution works. Distinguish

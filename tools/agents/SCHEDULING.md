@@ -7,10 +7,10 @@
 For a lead without a JSON encoder, plain arguments need no shell quoting:
 
 ```sh
-python3 -I tools/agents/schedule_tasks.py --tokens active main P1 no 30 pending research P3 no 20
+tools/device-tests/agentctl schedule active main P1 no 30 pending research P3 no 20
 ```
 
-Records are `active ID PRIORITY yes|no MINUTES` or `pending ID PRIORITY yes|no MINUTES`, `write TASK_ID WORKTREE RELATIVE_PATH`, `depends TASK_ID DEPENDENCY_ID`, `done COMPLETED_ID`, and `stop`. `yes` means phone mutation. Declare a task before its `write` or `depends` records. Example: append `write research feature-tree src/game.gd depends research prepare done prepare`. All words use only ASCII letters, numbers, `_`, `-`, `.` and `/`; the whole token sequence is limited to 1,400 characters and 256 words. The same validation rules below apply. The `--tokens` and `--request` forms are mutually exclusive.
+Records are `active ID PRIORITY yes|no MINUTES` or `pending ID PRIORITY yes|no MINUTES`, `write TASK_ID WORKTREE RELATIVE_PATH`, `depends TASK_ID DEPENDENCY_ID`, `done COMPLETED_ID`, and `stop`. `yes` means phone mutation. Declare a task before its `write` or `depends` records. Example: append `write research feature-tree src/game.gd depends research prepare done prepare`. Through the agent Hook this requires an active task grant and is limited to 59 inventory words. All words use only ASCII letters, numbers, `_`, `-`, `.` and `/`; the whole token sequence is limited to 1,400 characters and 256 words. The same validation rules below apply. The `--tokens` and `--request` forms are mutually exclusive.
 
 Use `python3 -I tools/agents/schedule_tasks.py --request TOKEN`, where TOKEN is unpadded canonical URL-safe base64 of UTF-8 JSON, at most 1,400 characters. For example, encode a compact JSON request with `base64.urlsafe_b64encode(json.dumps(request, separators=(',', ':')).encode()).decode().rstrip('=')`. There is no model choice, network request, phone access, shell execution, background process or extra service.
 

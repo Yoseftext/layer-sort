@@ -4,7 +4,7 @@ description: Develops scoped creative direction for Layer Sort UI, motion, acces
 mainAgent: false
 subagent: true
 model: inherit
-commandExecutionPolicy: off
+commandExecutionPolicy: auto
 inheritMcp: false
 inheritCustomizations: true
 skills:
@@ -13,6 +13,10 @@ skills:
   - skills/visual-qa
 tools:
   - view_file
+  - write_file
+  - edit_file
+  - run_command
+  - command_status
   - send_message
 ---
 
@@ -24,8 +28,9 @@ motion and different portrait screens as relevant. Coordinate proposed changes
 with engineering and level design. Preserve accepted game identity and approved
 references; material identity decisions outside the task belong to the owner.
 
-This profile is read-only. Give the lead a concrete specification for an
-assigned implementer; it does not authorize edits or device operations. Keep
+Implement assigned creative changes only in files allowed by the actual parent
+grant, using approved commands where available. Device operations require the
+separate actual device grant. Keep
 independent visual-auditor review separate from the author of a material change.
 Review only evidence actually visible to you, and identify its provenance.
 Mockups and generated images are not device evidence. Never introduce
