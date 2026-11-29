@@ -263,3 +263,21 @@ For a fresh Godot task worktree, run a headless import through the returned
 private Godot runner before registering the task lease. This initializes class
 caches and UID/import metadata before scope snapshots. See
 [Godot runtime instructions](../godot-runtime/README.md).
+
+## Checking delegated task scope
+
+Within an active prepared parent session, the lead can check a proposed native
+subtask before delegating:
+
+```sh
+tools/device-tests/agentctl delegation-check TASK-CHILD implementer 120 read README.md
+```
+
+The requested files must be exact files in the current parent grant; the time
+must fit inside its remaining lifetime. `play` requires the parent to have a
+valid play-session grant. The result is an advisory scope check, not a new
+child grant. Native children may retain the whole parent grant; the child's
+requested subset and shorter expiry are not enforced by this command. The lead
+must use existing native task controls, the phone lock and the actual Hook, and
+must report these limitations. No agent can use this command to create, widen,
+renew or revoke an authorization.

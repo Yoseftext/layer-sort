@@ -1008,6 +1008,14 @@ function evaluateRunCommand(payload, taskWriteAllowlists) {
       /^[1-9][0-9]{0,19}$/.test(grant.devicePlay.runId) &&
       /^[0-9a-f]{40}$/.test(grant.devicePlay.commit) &&
       /^[0-9a-f]{64}$/.test(grant.devicePlay.apkSha256);
+    const delegationCheck = active === cwd && grant && commandArgs.length >= 5 && commandArgs.length <= 53 &&
+      commandArgs[0] === "delegation-check" &&
+      /^[A-Z0-9][A-Z0-9-]{2,63}$/.test(commandArgs[1]) && commandArgs[1] !== grant.taskId &&
+      /^[a-z][a-z0-9-]{1,63}$/.test(commandArgs[2]) &&
+      /^[1-9][0-9]{0,3}$/.test(commandArgs[3]) && Number(commandArgs[3]) >= 5 && Number(commandArgs[3]) <= 1800 &&
+      (commandArgs[4] === "read" || (commandArgs[4] === "play" && playGrant)) &&
+      new Set(commandArgs.slice(5)).size === commandArgs.slice(5).length &&
+      commandArgs.slice(5).every(file => isSafeTaskRelativeFile(file) && grant.files.includes(file));
     const play = active === cwd && playGrant && (
       (commandArgs.length === 1 && ["game-open", "game-capture", "game-finish"].includes(commandArgs[0])) ||
       (commandArgs.length === 6 && commandArgs[0] === "game-classic" &&
@@ -1021,7 +1029,7 @@ function evaluateRunCommand(payload, taskWriteAllowlists) {
       (commandArgs.length === 3 && commandArgs[0] === "game-tap" &&
        /^(0|[1-9][0-9]{0,2})$/.test(commandArgs[1]) && Number(commandArgs[1]) < 720 &&
        /^(0|[1-9][0-9]{0,3})$/.test(commandArgs[2]) && Number(commandArgs[2]) < 1600));
-    return actual === expected && (readOnlyDeviceAction || classicPlan || fetchBuild || capture || play)
+    return actual === expected && (readOnlyDeviceAction || classicPlan || fetchBuild || capture || play || delegationCheck)
       ? allow()
       : deny("Only scoped device operations through agentctl are allowed.");
   }

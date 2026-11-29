@@ -9,6 +9,7 @@ if [[ "$#" -eq 1 && ( "$1" == "--help" || "$1" == "help" ) ]]; then
 Layer Sort device QA (scoped commands):
   status | resources | battery | thermal | performance-check | inspect-installed
   classic-plan TUBES  (e.g. 0111_100_0, bottom-to-top, x means empty)
+  delegation-check TASK-ID AGENT SECONDS read|play [PARENT-FILES...]
   screenshot | logcat
   fetch-build --run-id RUN --commit SHA
   game-open | game-capture | game-finish
@@ -23,6 +24,11 @@ fi
 # Offline planning never accesses the device; the Python parser validates input.
 if [[ "${1:-}" == classic-plan && "$#" -eq 2 ]]; then
   exec /usr/bin/python3 -I "$ROOT/tools/device-tests/classic_plan.py" --inline "$2"
+fi
+# This planning check never grants, revokes, or changes permissions.
+if [[ "${1:-}" == delegation-check && "$#" -ge 5 ]]; then
+  shift
+  exec node "$ROOT/tools/agent-guard/delegation-scope.mjs" "$@"
 fi
 # Local resource advice is read-only and does not need device regression checks.
 if [[ "${1:-}" == resources && "$#" -eq 1 ]]; then
