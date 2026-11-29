@@ -47,3 +47,18 @@ python3 tools/agents/learning_store.py recent agents
 ```
 
 `save` also accepts the scheduler's `--request` base64url inventory. Each checkpoint is a new, private local file under `.runtime/agent-evidence/checkpoints/`; IDs cannot be reused. It captures the claimed inventory, repository HEAD and capture time. `inspect` preserves `stop`, pending work, dependencies and completed claims and identifies every formerly active task as unresolved. A changed HEAD also requires reconciliation. The output is advisory and never starts, stops, resumes, or grants access to any task. Even with no active tasks or a matching HEAD, review task state, working-tree changes and side effects before manually scheduling anything. A checkpoint does not prove that a process stopped, a side effect did or did not happen, an inventory is current, or a completed task passed. Reconcile the native task state and external effects first; do not repeat uncertain work. If appropriate, close the old grant and prepare a fresh task through the existing guard workflow, subject to its normal checks. Read the learning store separately for context: entries remain unverified claims, not proof or automatic authorization. The checkpoint is local state, not a tamper-proof audit record; HEAD comparison does not inspect uncommitted changes or other worktrees.
+
+## Capability research handoff
+
+When a private capability scan reports changes, scheduling advice includes a
+`capability_notice` with the observed CLI SHA-256 fingerprint, version, candidate
+names, and total counts. The notice contains at most 30 names per list; use
+`tools/device-tests/agentctl capabilities status` for the complete observation.
+A notice without a valid fingerprint is suppressed. Copy the fingerprint and
+version with the candidate when asking dependency-auditor to investigate, and
+provide the same identity and the actual trial evidence to agent-platform and
+the independent reviewer. Before proposing distribution, compare the current
+status fingerprint with the trial's fingerprint; an update requires a fresh
+assessment. Help discovery and the notice are unverified, do not execute a trial
+and do not enable or distribute a capability. The existing roles and task grants
+continue to govern any trial or change.

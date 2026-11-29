@@ -251,10 +251,17 @@ def capability_notice(root):
             data = json.load(stream)
         if data.get('state') != 'PENDING_REVIEW':
             return None
+        fingerprint, version = data.get('fingerprint'), data.get('version')
+        if not isinstance(fingerprint, str) or not re.fullmatch(r'[0-9a-f]{64}', fingerprint):
+            return None
+        if not isinstance(version, str) or len(version) > 120:
+            return None
         added, removed = data.get('added'), data.get('removed')
         if any(not isinstance(items, list) or len(items) > 256 or any(not isinstance(x, str) or not re.fullmatch(r'-{0,2}[a-z][a-z0-9-]{0,63}', x) for x in items) for items in (added, removed)):
             return None
-        return {'state': 'PENDING_REVIEW', 'added': added[:30], 'removed': removed[:30], 'verified': False}
+        return {'state': 'PENDING_REVIEW', 'fingerprint': fingerprint, 'version': version,
+                'added': added[:30], 'removed': removed[:30],
+                'added_count': len(added), 'removed_count': len(removed), 'verified': False}
     except (OSError, ValueError, TypeError, AttributeError):
         return None
     finally:
