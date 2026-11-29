@@ -1,0 +1,31 @@
+# On-demand scheduling advice
+
+`tools/agents/schedule_tasks.py` is a small cooperative admission helper for a lead using native Antigravity task operations. It does not launch, stop, monitor, queue, reserve or lock anything. It reads the existing local resource snapshot on demand and maintains no state. A decision is valid only for the supplied inventory and snapshot; collect fresh state before launching. Output is advice, not a permission grant, and is not proof that a native agent, model quota, phone or resource is available. Honor all existing policy and permission checks. Phone work must still use the existing `agentctl` device-session lock and grants; this helper's phone claim never replaces that lock. Native runtime enforcement and integrations are not established by these tests.
+
+## Request
+
+For a lead without a JSON encoder, plain arguments need no shell quoting:
+
+```sh
+python3 -I tools/agents/schedule_tasks.py --tokens active main P1 no 30 pending research P3 no 20
+```
+
+Records are `active ID PRIORITY yes|no MINUTES` or `pending ID PRIORITY yes|no MINUTES`, `write TASK_ID WORKTREE RELATIVE_PATH`, `depends TASK_ID DEPENDENCY_ID`, `done COMPLETED_ID`, and `stop`. `yes` means phone mutation. Declare a task before its `write` or `depends` records. Example: append `write research feature-tree src/game.gd depends research prepare done prepare`. All words use only ASCII letters, numbers, `_`, `-`, `.` and `/`; the whole token sequence is limited to 1,400 characters and 256 words. The same validation rules below apply. The `--tokens` and `--request` forms are mutually exclusive.
+
+Use `python3 -I tools/agents/schedule_tasks.py --request TOKEN`, where TOKEN is unpadded canonical URL-safe base64 of UTF-8 JSON, at most 1,400 characters. For example, encode a compact JSON request with `base64.urlsafe_b64encode(json.dumps(request, separators=(',', ':')).encode()).decode().rstrip('=')`. There is no model choice, network request, phone access, shell execution, background process or extra service.
+
+The JSON object has exactly these fields:
+
+```json
+{"active":[{"id":"main","priority":"P1","phone_mutation":false,"writes":[],"depends_on":[],"minutes":30}],"pending":[{"id":"research","priority":"P3","phone_mutation":false,"writes":[],"depends_on":[],"minutes":20}],"completed":[],"stop":false}
+```
+
+All six task fields are required. IDs and worktree names use ASCII letters, digits, `_` or `-` (first character alphanumeric, max 64). `priority` is P1 (main), P2 (required support), P3 (optional support), or P4 (backlog). `minutes` is a declared bounded duration from 1 to 240; the native task owner must actually apply its own timeout or stop it. `phone_mutation` identifies a task that may change the phone. `writes` contains claims `worktree-name:relative/path`; use the same worktree name consistently for the same actual tree, with slash-separated normalized path components made from letters, numbers, `.`, `_`, and `-`. Claims conflict when equal or when one is an ancestor of the other in the same named worktree. IDs must be unique across active, pending and completed; each list holds at most 64 entries, each task has at most 32 writes and 32 dependencies. `completed` lists successfully completed prerequisite IDs; unknown, failed, or unfinished dependencies stay out. The caller must supply an accurate complete inventory, including any child tasks against the same budget.
+
+## Reading a decision
+
+The JSON response has `status: ADVISORY`, `capacity_including_main`, ordered `admitted` IDs, a `deferred` reason per deferred ID, `pause_candidates`, and `unknowns`. Nonzero exit and `status: FAIL` mean invalid input. P1 precedes P2 then P3; equal priorities retain input order. One slot is reserved for P1 if none is active or admitted. P4 remains backlog. Dependencies require completed IDs. Active or newly admitted phone mutations and overlapping writes block conflicting candidates. Active work is never killed or demoted: on pressure, P3 IDs in `pause_candidates` are suggestions only, and may be fewer than necessary; checkpoint or reconcile safely before stopping through native controls. `stop: true` prevents all new admissions; the operator must stop affected work and reconcile side effects through the native runtime. It does not itself cancel work.
+
+When a task completes, the caller removes it from `active`, adds its ID to `completed` only on successful completion, and calls again. Failed tasks leave dependents deferred. Run new snapshots when the state materially changes, not in a permanent polling loop. If the snapshot fails or its capacity is invalid, the helper exposes `resource_advisory` in `unknowns` and conservatively permits only the reserved main slot. Unknown telemetry, including model quota, network and phone state, is never inferred as healthy. The snapshot's thresholds are existing advisory heuristics, not calibrated phone limits. It does not establish hysteresis or automatic capacity increases: the lead decides when stability and backlog justify changing behavior. The decision does not inspect actual process counts, shared files, external phone sessions, model limits, or native agent statuses, so incomplete or stale inventories can produce unsafe recommendations.
+
+Run the focused checks with `python3 -m unittest discover -s tests -p 'test_schedule_tasks.py' -v`. The caller must separately verify its native task and phone controls; there has been no native runtime or phone E2E test for this helper.
