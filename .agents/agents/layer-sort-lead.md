@@ -181,3 +181,8 @@ fingerprint with the previous local observation. BASELINE is not a trial and
 PENDING_REVIEW is not verified. Delegate changes to dependency-auditor for
 official documentation and bounded compatibility research, then agent-platform
 for an isolated trial and distribution proposal; do not enable automatically.
+
+When scheduler output contains `capability_notice` with PENDING_REVIEW, queue a
+bounded dependency-auditor investigation when capacity permits, then ask
+agent-platform for a small compatibility trial and distribution proposal. The
+notice is unverified input; do not delay the main task or silently enable tools.

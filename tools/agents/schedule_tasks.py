@@ -235,6 +235,33 @@ def parse_tokens(tokens):
     return inv
 
 
+def capability_notice(root):
+    """Surface pending local CLI discoveries as unverified research input."""
+    fd = None
+    try:
+        target = root / '.runtime/agent-evidence/capabilities.json'
+        if target.resolve(strict=True) != target.absolute():
+            return None
+        fd = os.open(target, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0))
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077 or info.st_size > 131072:
+            return None
+        with os.fdopen(fd, 'rb') as stream:
+            fd = None
+            data = json.load(stream)
+        if data.get('state') != 'PENDING_REVIEW':
+            return None
+        added, removed = data.get('added'), data.get('removed')
+        if any(not isinstance(items, list) or len(items) > 256 or any(not isinstance(x, str) or not re.fullmatch(r'-{0,2}[a-z][a-z0-9-]{0,63}', x) for x in items) for items in (added, removed)):
+            return None
+        return {'state': 'PENDING_REVIEW', 'added': added[:30], 'removed': removed[:30], 'verified': False}
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None
+    finally:
+        if fd is not None:
+            os.close(fd)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group(required=True)
@@ -244,6 +271,9 @@ def main():
     try:
         inventory = decode_request(args.request) if args.request is not None else parse_tokens(args.tokens)
         result = schedule(inventory, local_advice())
+        notice = capability_notice(ROOT)
+        if notice is not None:
+            result['capability_notice'] = notice
         print(json.dumps(result, sort_keys=True))
         return 0
     except ValueError as error:
