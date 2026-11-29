@@ -12,6 +12,7 @@ Layer Sort device QA (scoped commands):
   capacity status | capacity set 1..16
   capabilities status
   checkpoint automatic status | checkpoint inspect ID | checkpoint save ID active|pending ID P1|P2|P3|P4 yes|no MINUTES [...]
+  child-scope bind CHILD-ID SECONDS [PARENT-FILES...] | child-scope revoke CHILD-ID
   delegation-check TASK-ID AGENT SECONDS read|play [PARENT-FILES...]
   learn recent [agents|game|device|tooling] | learn record TASK-ID agents|game|device|tooling PASS|FAIL|UNKNOWN EVIDENCE NOTE
   schedule active|pending ID P1|P2|P3|P4 yes|no MINUTES [...]
@@ -30,6 +31,11 @@ fi
 if [[ "${1:-}" == capacity && "$#" -ge 2 ]]; then
   shift
   exec node "${LS_POLICY_SNAPSHOT:?missing task grant}/scripts/policy.mjs" --capacity "$@"
+fi
+# The native hook applies the mutation; this process only reads the result.
+if [[ "${1:-}" == child-scope && "$#" -ge 3 ]]; then
+  shift
+  exec node "${LS_POLICY_SNAPSHOT:?missing task grant}/scripts/policy.mjs" --child-scope "$@"
 fi
 # Offline planning never accesses the device; the Python parser validates input.
 if [[ "${1:-}" == classic-plan && "$#" -eq 2 ]]; then

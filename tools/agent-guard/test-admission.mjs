@@ -46,7 +46,8 @@ test('native invocation is gated by shared session admission', async()=>{
  const previousDir=process.env.LS_AGENT_ADMISSION_DIR,previousPin=process.env.LS_POLICY_SNAPSHOT;
  process.env.LS_AGENT_ADMISSION_DIR=f.dir;process.env.LS_POLICY_SNAPSHOT=f.snapshot;
  try {
-  const event={conversationId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',toolCall:{name:'invoke_subagent',args:{TypeName:'game-research',Prompt:'read README'}},workspacePaths:[root]};
+  const id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const event={conversationId:id,stepIdx:1,transcriptPath:path.join(os.homedir(),'.gemini/antigravity-cli/brain',id,'.system_generated/logs/transcript_full.jsonl'),toolCall:{id:'call_1',name:'invoke_subagent',args:{TypeName:'game-research',Prompt:'read README'}},workspacePaths:[root]};
   assert.equal(evaluate(event,registry).decision,'allow');
   assert.equal(evaluate(event,registry).decision,'deny');
   assert.equal(evaluate({toolCall:{name:'invoke_subagent',args:{subagents:['x','y']}},workspacePaths:[root]},registry).decision,'deny');
@@ -93,7 +94,7 @@ test('only the root conversation can alter session capacity',async()=>{
  const previousDir=process.env.LS_AGENT_ADMISSION_DIR,previousPin=process.env.LS_POLICY_SNAPSHOT;
  process.env.LS_AGENT_ADMISSION_DIR=f.dir;process.env.LS_POLICY_SNAPSHOT=f.snapshot;
  const parent='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',child='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
- const ev=(id,name,args)=>({conversationId:id,toolCall:{name,args},workspacePaths:[root]});
+ const ev=(id,name,args)=>({conversationId:id,stepIdx:1,transcriptPath:path.join(os.homedir(),'.gemini/antigravity-cli/brain',id || 'missing','.system_generated/logs/transcript_full.jsonl'),toolCall:{id:'call_1',name,args},workspacePaths:[root]});
  try {
   assert.equal(evaluate(ev(parent,'invoke_subagent',{TypeName:'game-research'}),registry).decision,'allow');
   const set={CommandLine:'tools/device-tests/agentctl capacity set 3',Cwd:root};

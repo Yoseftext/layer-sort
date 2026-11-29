@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
-import { resolveInvocation, verifyKill } from "./admission-evidence.mjs";
+import { resolveInvocation, resolveInvocationInfo, verifyKill } from "./admission-evidence.mjs";
 import { pathToFileURL } from "node:url";
 
 const ALLOWED_TOOLS = new Set([
@@ -9,6 +9,10 @@ const ALLOWED_TOOLS = new Set([
   "manage_task", "search_web", "invoke_subagent", "send_message",
   "manage_subagents", "ask_question", "wait", "manage_inbox", "command_status"
 ]);
+
+// Reviewed agent definitions expose write_file and edit_file; reviewers and
+// auditors are deliberately absent. Transcript TypeName is host evidence.
+const SCOPED_WRITERS = new Set(["implementer", "game-research", "agent-platform", "creative-director", "level-engineer", "compatibility-repair"]);
 
 const BLOCKED_WRITE_TOOLS = new Set([
   "write_file", "edit_file", "write_to_file", "replace_file_content",
@@ -1018,6 +1022,20 @@ function evaluateRunCommand(payload, taskWriteAllowlists) {
       (commandArgs[4] === "read" || (commandArgs[4] === "play" && playGrant)) &&
       new Set(commandArgs.slice(5)).size === commandArgs.slice(5).length &&
       commandArgs.slice(5).every(file => isSafeTaskRelativeFile(file) && grant.files.includes(file));
+    // Scope mutations happen only in the hook, where the native actor is known.
+    const scopeBind = active === cwd && grant && commandArgs[0] === "child-scope" && commandArgs[1] === "bind" &&
+      commandArgs.length >= 4 && commandArgs.length <= 52 && nativeId(commandArgs[2]) &&
+      /^[1-9][0-9]{0,3}$/.test(commandArgs[3]) && Number(commandArgs[3]) >= 5 && Number(commandArgs[3]) <= 1800 &&
+      new Set(commandArgs.slice(4)).size === commandArgs.slice(4).length &&
+      commandArgs.slice(4).every(file => isSafeTaskRelativeFile(file) && grant.files.includes(file));
+    const scopeRevoke = active === cwd && grant && commandArgs.length === 3 && commandArgs[0] === "child-scope" &&
+      commandArgs[1] === "revoke" && nativeId(commandArgs[2]);
+    if (actual === expected && (scopeBind || scopeRevoke)) {
+      const data={...payload,targetId:commandArgs[2],seconds:Number(commandArgs[3]),files:commandArgs.slice(4)};
+      const decision=admissionControl(process.env.LS_AGENT_ADMISSION_DIR,process.env.LS_POLICY_SNAPSHOT,
+        grant,scopeBind ? "bindChild" : "revokeChild",data,payload.conversationId);
+      if (decision.decision !== "allow") return decision;
+    }
     // Bounded scheduling advice also saves a private advisory checkpoint.
     const scheduleAdvice = active === cwd && grant && commandArgs[0] === "schedule" &&
       commandArgs.length >= 2 && commandArgs.length <= 60 &&
@@ -1061,7 +1079,7 @@ function evaluateRunCommand(payload, taskWriteAllowlists) {
       (commandArgs.length === 3 && commandArgs[0] === "game-tap" &&
        /^(0|[1-9][0-9]{0,2})$/.test(commandArgs[1]) && Number(commandArgs[1]) < 720 &&
        /^(0|[1-9][0-9]{0,3})$/.test(commandArgs[2]) && Number(commandArgs[2]) < 1600));
-    return actual === expected && (readOnlyDeviceAction || classicPlan || fetchBuild || capture || play || delegationCheck || scheduleAdvice || checkpoint || learning || capacityControl || capabilities)
+    return actual === expected && (readOnlyDeviceAction || classicPlan || fetchBuild || capture || play || delegationCheck || scopeBind || scopeRevoke || scheduleAdvice || checkpoint || learning || capacityControl || capabilities)
       ? allow()
       : deny("Only scoped device operations through agentctl are allowed.");
   }
@@ -1176,6 +1194,14 @@ export function admissionControl(dir, snapshot, grant, action, value, actor) {
     if (state.reservations !== undefined && (!Array.isArray(state.reservations) || state.reservations.length > 512 ||
         state.reservations.some(r=>!r || !nativeId(r.parent) || (r.reaped !== undefined && r.reaped !== true)) ||
         state.reservations.filter(r=>!r.reaped).length > state.used)) throw Error("Invalid reservation state");
+    for (const r of state.reservations ?? []) {
+      if (r.scope === undefined) continue;
+      const c=r.scope;
+      if (!c || !nativeId(c.child) || typeof c.revoked !== "boolean" || !Number.isFinite(Date.parse(c.expiresAt)) ||
+          Date.parse(c.expiresAt) > Date.parse(grant.expiresAt) || !Array.isArray(c.files) || !Array.isArray(grant.files) ||
+          c.files.length > 48 || new Set(c.files).size !== c.files.length ||
+          c.files.some(f => !isSafeTaskRelativeFile(f) || !grant.files.includes(f))) throw Error("Invalid child scope state");
+    }
     if (["admit", "set"].includes(action)) {
       if (typeof actor !== "string" || !/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(actor)) throw Error("Missing trusted conversation identity");
       if (state.owner === undefined || state.owner === null) state.owner = actor;
@@ -1186,8 +1212,8 @@ export function admissionControl(dir, snapshot, grant, action, value, actor) {
     const observed=monitoredCapacity(process.env.LS_RESOURCE_SNAPSHOT);
     const effective=observed === null ? state.capacity : Math.min(state.capacity, observed);
     if (action === "admit") {
-      if (Array.isArray(state.reservations) && state.reservations.some(r => r.closing?.child === actor))
-        throw Error("Closing or terminated child cannot invoke another subagent");
+      if (Array.isArray(state.reservations) && state.reservations.some(r => r.closing?.child === actor || r.scope?.child === actor))
+        throw Error("Closing or scoped child cannot invoke another subagent");
       if (state.used >= effective - 1) throw Error("Session subagent capacity exhausted; reservations expire when session ends");
       state.used++;
       if (!Array.isArray(state.reservations)) state.reservations=[];
@@ -1211,10 +1237,38 @@ export function admissionControl(dir, snapshot, grant, action, value, actor) {
         r.closing.step===value.stepIdx && r.closing.toolId===value.toolCall.id && r.transcriptPath===value.transcriptPath);
       if(found.length!==1) throw Error("Kill completion does not match a pending close");
       found[0].closing.post=true; changed=true;
+    } else if (action === "bindChild" || action === "revokeChild") {
+      if (actor !== state.owner || !nativeEvent(value,actor) || !nativeId(value.targetId) || !Array.isArray(state.reservations))
+        throw Error("Only the lead may bind a verified direct child");
+      const records=nativeTranscript(value.transcriptPath,actor);
+      if (!records) throw Error("Native invocation evidence unavailable");
+      const found=state.reservations.filter(r=>!r.reaped && !r.closing && r.parent===actor && r.transcriptPath===value.transcriptPath &&
+        resolveInvocation(records,r.step)===value.targetId);
+      if (found.length!==1 || state.reservations.some(r=>r.parent===value.targetId)) throw Error("Child identity is ambiguous or has descendants");
+      const reservation=found[0];
+      if (action === "bindChild") {
+        const info=resolveInvocationInfo(records,reservation.step);
+        const now=Date.now();
+        if (reservation.scope || !Number.isSafeInteger(value.seconds) || value.seconds < 5 || value.seconds > 1800 ||
+            !Array.isArray(value.files) || value.files.length > 48 || new Set(value.files).size!==value.files.length ||
+            !Array.isArray(grant.files) || value.files.some(f=>!isSafeTaskRelativeFile(f) || !grant.files.includes(f)) ||
+            (value.files.length && !SCOPED_WRITERS.has(info?.typeName)) || now+value.seconds*1000 > Date.parse(grant.expiresAt))
+          throw Error("Invalid child scope or parent ceiling");
+        reservation.scope={child:value.targetId,files:value.files,expiresAt:new Date(now+value.seconds*1000).toISOString(),revoked:false};
+      } else {
+        if (!reservation.scope || reservation.scope.child !== value.targetId || reservation.scope.revoked) throw Error("Child scope is absent or revoked");
+        reservation.scope.revoked=true;
+      }
+      changed=true;
     } else if (action === "check") {
       if (!nativeEvent(value, actor)) throw Error("Missing trusted native hook identity");
       if (Array.isArray(state.reservations) && state.reservations.some(r => r.closing?.child === actor))
         throw Error("Child authorization revoked when its tracked kill began");
+      const scopes=(state.reservations ?? []).filter(r=>r.scope?.child===actor);
+      if (scopes.length>1) throw Error("Ambiguous child scope");
+      if (scopes.length && (scopes[0].scope.revoked || Date.parse(scopes[0].scope.expiresAt) <= Date.now())) throw Error("Child scope expired or revoked");
+    } else if (action === "scopeStatus") {
+      if (!nativeId(value)) throw Error("Invalid child identity");
     } else if (action === "set") {
       if (!Number.isInteger(value) || value < 1 || value > 16 || value < state.used + 1)
         throw Error("Capacity must be 1..16 and include all reserved slots");
@@ -1227,6 +1281,8 @@ export function admissionControl(dir, snapshot, grant, action, value, actor) {
     const currentEffective=observed === null ? state.capacity : Math.min(state.capacity, observed);
     return {decision:"allow", capacity:state.capacity, effective_capacity:currentEffective, used:state.used,
             remaining:Math.max(0,currentEffective-1-state.used), resource_source:observed === null ? "configured" : "session_monitor",
+            ...(action === "check" ? {childScope:(state.reservations ?? []).find(r=>r.scope?.child===actor)?.scope ?? null} : {}),
+            ...(action === "scopeStatus" ? {childScope:(state.reservations ?? []).find(r=>r.scope?.child===value)?.scope ?? null} : {}),
             note:"reservations release only after verified native direct-leaf kill"};
   } catch (error) { return deny(error.message || "Admission unavailable"); }
   finally { if (stateFd !== null) { try { fs.closeSync(stateFd); } catch {} }
@@ -1254,6 +1310,14 @@ export function evaluate(payload, taskWriteAllowlists = WORKTREE_TASK_WRITE_ALLO
     const check = admissionControl(process.env.LS_AGENT_ADMISSION_DIR, process.env.LS_POLICY_SNAPSHOT,
                                    grant, "check", payload, payload.conversationId);
     if (check.decision !== "allow") return check;
+    if (check.childScope) {
+      const safeTools=new Set(["view_file","read_file","list_dir","find_by_name","grep_search","send_message","manage_task"]);
+      if (WORKTREE_WRITE_PATH_FIELDS[toolName]) {
+        const requested=payload?.toolCall?.args?.[WORKTREE_WRITE_PATH_FIELDS[toolName]];
+        if (typeof requested !== "string" || !path.isAbsolute(requested) ||
+            !check.childScope.files.some(f=>path.join(active,f) === requested)) return deny("File is outside the child scope");
+      } else if (!safeTools.has(toolName)) return deny("Tool is outside the child scope");
+    }
   }
 
   const worktreeWriteDecision = evaluateWorktreeWriteTool(toolName, payload, taskWriteAllowlists);
@@ -1295,7 +1359,18 @@ export function evaluate(payload, taskWriteAllowlists = WORKTREE_TASK_WRITE_ALLO
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   try {
-    if (process.argv[2] === "--capacity") {
+    if (process.argv[2] === "--child-scope") {
+      try {
+      const action=process.argv[3], target=process.argv[4], requested=process.argv.slice(6);
+      const grant=getTaskWritePolicy(process.cwd());
+      const result=admissionControl(process.env.LS_AGENT_ADMISSION_DIR,process.env.LS_POLICY_SNAPSHOT,grant,"scopeStatus",target);
+      const scope=result.childScope;
+      if (result.decision !== "allow" || !scope || (action === "revoke" ? !scope.revoked :
+          action !== "bind" || scope.revoked || Date.parse(scope.expiresAt) <= Date.now() || JSON.stringify(scope.files)!==JSON.stringify(requested)))
+        throw Error("Scope was not applied by the native hook");
+      console.log(JSON.stringify({status:"CURRENT_SCOPE",scope}));
+      } catch (error) { console.log(JSON.stringify(deny(error.message))); process.exitCode=1; }
+    } else if (process.argv[2] === "--capacity") {
       const action=process.argv[3], extra=process.argv[4];
       const grant=getTaskWritePolicy(process.cwd());
       if (!((action === "status" && extra === undefined) || (action === "set" && /^(?:[1-9]|1[0-6])$/.test(extra || "")))) throw Error("Invalid capacity command");

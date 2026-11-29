@@ -38,7 +38,7 @@ function fileUri(value) {
   } catch { return null; }
 }
 
-export function resolveInvocation(records, stepIndex) {
+export function resolveInvocationInfo(records, stepIndex) {
   const matched = pair(records, stepIndex, "invoke_subagent");
   if (!matched) return null;
   const { args, content } = matched;
@@ -61,7 +61,11 @@ export function resolveInvocation(records, stepIndex) {
       details.workspaceUris.length === 0 || !details.workspaceUris.every(fileUri)) return null;
   const log = fileUri(details.logAbsoluteUri);
   if (!log || !log.pathname.endsWith("/" + details.conversationId + "/.system_generated/logs/transcript.jsonl")) return null;
-  return details.conversationId;
+  return { conversationId: details.conversationId, typeName: args.TypeName };
+}
+
+export function resolveInvocation(records, stepIndex) {
+  return resolveInvocationInfo(records, stepIndex)?.conversationId ?? null;
 }
 
 export function verifyKill(records, stepIndex, targetIds) {

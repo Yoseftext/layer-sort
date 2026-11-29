@@ -105,6 +105,7 @@ test("valid session material is private, complete and derived from the active gr
   assert.ok(settings.permissions.allow.includes("command(tools/device-tests/agentctl resources)"));
   assert.ok(settings.permissions.allow.includes("command(tools/device-tests/agentctl schedule)"));
   assert.ok(settings.permissions.allow.includes("command(tools/device-tests/agentctl checkpoint)"));
+  assert.ok(settings.permissions.allow.includes("command(tools/device-tests/agentctl child-scope)"));
   assert.ok(settings.permissions.allow.includes("command(tools/device-tests/agentctl delegation-check)"));
   assert.ok(settings.permissions.allow.includes("command(tools/device-tests/agentctl learn)"));
   assert.ok(settings.permissions.allow.includes("command(tools/device-tests/agentctl capacity)"));

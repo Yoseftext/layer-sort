@@ -293,3 +293,34 @@ be tracked (including non-leaf or unmatched children) remain permitted but do
 not create this revocation. This is application policy, not isolation from a
 same-user process, and native runtime behavior has not been established by the
 local tests. It is not a child grant, shorter expiry, or selective file scope.
+
+### Optional prospective child scope
+
+After the native invocation returns and its completed parent transcript uniquely
+identifies a direct child, the lead may apply a narrower scope:
+
+```sh
+tools/device-tests/agentctl child-scope bind CHILD-UUID 120 README.md
+tools/device-tests/agentctl child-scope revoke CHILD-UUID
+```
+
+The seconds must be 5–1800 and fit within the current parent grant. Omit all
+files for a read-only child. Only the native `implementer`, `game-research`, `agent-platform`,
+`creative-director`, `level-engineer`, and `compatibility-repair` specialists
+can receive write files; each file must be an exact member of the parent grant.
+Reviewers, auditors, and all other roles can be bound read-only. A bound child can use the existing guarded read
+and coordination tools, but cannot run shell commands or invoke further
+children; its writes are limited to the listed files and still pass the parent
+policy. Read access follows the existing parent read policy and is not limited
+to the write-file list. A binding cannot be renewed or replaced. Expired or
+revoked children are denied future hook calls. Only the lead may bind or revoke;
+missing, ambiguous or unsafe transcript evidence and children with recorded
+descendants are rejected. The wrapper reports current scope; only the native
+PreToolUse hook applies changes.
+
+This is optional and leaves unbound children on the existing parent grant.
+It takes effect only after binding: earlier child calls and calls already
+admitted can continue, including commands already in flight. It is application
+policy rather than operating-system isolation from the same user. The scope
+implementation has only local simulated-hook tests; native runtime behavior
+and identity timing remain unverified.
