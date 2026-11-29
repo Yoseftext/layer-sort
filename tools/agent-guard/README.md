@@ -63,11 +63,10 @@ suite. A cache miss runs unit tests plus active probes in a disposable
 Git worktree using the real Antigravity CLI. The probe discovers a Gemini model
 from `agy models`, preferring Flash with low effort; transient or empty model
 discovery is retried with bounded backoff, while authentication errors stop.
-For an identified quota
-failure it can retry once with another available Gemini model; for recognized
-network or request-timeout failures it can retry at most twice with the same
-model. The retries wait a randomized 1–2 seconds, then 2–4 seconds, and recheck
-the fixture after each delay. The full suite still has a bounded deadline.
+For an identified quota failure it can retry once with another available Gemini
+model after a short randomized delay and a fixture recheck. Network and request
+timeout failures stop the active probe without an automatic model retry. The full
+suite still has a bounded deadline.
 It retries only when a complete structured stream shows failure before tool use,
 the task snapshot is intact, and the disposable worktree/state probe is
 unchanged. Incomplete streams, authentication errors, changed fixtures and hard

@@ -793,8 +793,10 @@ export function runProbeWithRecovery({
   const retryKinds = [];
   for (let attempt = 1; attempt <= 2; attempt++) {
     const kind = retryableProbeFailure(result.status, result.stdout);
-    const nextModel = kind === "quota" ? backupModel : model;
-    if (!kind || !nextModel || (kind === "quota" && nextModel === model) || !isPristine()) break;
+    // Do not repeat live probes while the service or network is unstable.
+    // A verified quota failure may use one distinct available Gemini backup.
+    const nextModel = kind === "quota" ? backupModel : null;
+    if (!nextModel || nextModel === model || !isPristine()) break;
     // Exponential backoff with jitter: 1–2 seconds, then 2–4 seconds.
     const delay = 1000 * 2 ** (attempt - 1);
     wait(delay + Math.floor(random() * delay));

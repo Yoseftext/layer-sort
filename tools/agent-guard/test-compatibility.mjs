@@ -382,30 +382,21 @@ test("diagnoses sanitized quota, authentication, network, timeout and unknown fa
   assert.equal(diagnoseSuiteFailure({ status: 1, stderr: "Antigravity usage quota reached" }).category, "test_failure");
 });
 
-test("one recovery retry keeps the chosen model for transient failures and switches Gemini for quota", () => {
-  for (const [error, expectedModel, kind] of [
-    ["ECONNRESET", "gemini-primary", "network"],
-    ["DEADLINE_EXCEEDED", "gemini-primary", "timeout"],
-    ["individual quota reached", "gemini-backup", "quota"]
-  ]) {
-    const calls = [];
-    const delays = [];
-    const out = runProbeWithRecovery({
-      primaryModel: "gemini-primary", backupModel: "gemini-backup",
-      runProbe: (model, attempt) => {
-        calls.push([model, attempt]);
-        return attempt === 0 ? { status: 1, stdout: failedStream(error) } : { status: 0, stdout: "ok" };
-      },
-      isPristine: () => true,
-      wait: (ms) => delays.push(ms),
-      random: () => 0.5
-    });
-    assert.deepEqual(delays, [1500]);
-    assert.deepEqual(calls, [["gemini-primary", 0], [expectedModel, 1]]);
-    assert.equal(out.model, expectedModel);
-    assert.equal(out.retryKind, kind);
-    assert.equal(out.result.status, 0);
+test("network or timeout stops the probe; a quota failure may try the backup once", () => {
+  for (const error of ["ECONNRESET", "DEADLINE_EXCEEDED"]) {
+    let calls = 0;
+    const out = runProbeWithRecovery({primaryModel: "gemini-primary", backupModel: "gemini-backup",
+      runProbe: () => { calls++; return {status: 1, stdout: failedStream(error)}; },
+      isPristine: () => true, wait: () => { throw Error("unexpected retry"); }});
+    assert.equal(calls, 1); assert.equal(out.retryKind, null); assert.equal(out.result.status, 1);
   }
+  const calls = [];
+  const out = runProbeWithRecovery({primaryModel: "gemini-primary", backupModel: "gemini-backup",
+    runProbe: (model, attempt) => { calls.push([model, attempt]); return attempt === 0
+      ? {status: 1, stdout: failedStream("individual quota reached")} : {status: 0, stdout: "ok"}; },
+    isPristine: () => true, wait: () => {}});
+  assert.deepEqual(calls, [["gemini-primary", 0], ["gemini-backup", 1]]);
+  assert.equal(out.retryKind, "quota"); assert.equal(out.result.status, 0);
 });
 
 test("never retries after a tool call, fixture change, missing backup, malformed stream or authentication failure", () => {
@@ -436,9 +427,9 @@ test("never retries after a tool call, fixture change, missing backup, malformed
     wait: (ms) => delays.push(ms),
     random: () => 0.5
   });
-  assert.equal(calls, 3);
-  assert.deepEqual(delays, [1500, 3000]);
-  assert.deepEqual(stillFailing.retryKinds, ["network", "network"]);
+  assert.equal(calls, 1);
+  assert.deepEqual(delays, []);
+  assert.deepEqual(stillFailing.retryKinds, []);
   assert.equal(stillFailing.result.status, 1);
   let quotaCalls = 0;
   runProbeWithRecovery({
@@ -450,16 +441,16 @@ test("never retries after a tool call, fixture change, missing backup, malformed
   let checks = 0;
   let retried = 0;
   const changedDuringWait = runProbeWithRecovery({
-    primaryModel: "gemini-primary",
-    runProbe: () => { retried++; return { status: 1, stdout: failedStream("ECONNRESET") }; },
+    primaryModel: "gemini-primary", backupModel: "gemini-backup",
+    runProbe: () => { retried++; return { status: 1, stdout: failedStream("individual quota reached") }; },
     isPristine: () => ++checks === 1,
     wait: () => {}
   });
   assert.equal(retried, 1);
   assert.equal(changedDuringWait.retryKind, null);
   assert.throws(() => runProbeWithRecovery({
-    primaryModel: "gemini-primary",
-    runProbe: () => ({ status: 1, stdout: failedStream("ECONNRESET") }),
+    primaryModel: "gemini-primary", backupModel: "gemini-backup",
+    runProbe: () => ({ status: 1, stdout: failedStream("individual quota reached") }),
     isPristine: () => { throw new Error("snapshot integrity failed"); }
   }), /snapshot integrity failed/);
 });
