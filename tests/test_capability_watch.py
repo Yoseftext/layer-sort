@@ -16,4 +16,14 @@ class CapabilityWatchTests(unittest.TestCase):
   self.assertEqual(watch.reconcile(new,'b'*64,'1.1','')['state'],'PENDING_REVIEW')
  def test_invalid_fingerprint_rejected(self):
   with self.assertRaises(ValueError):watch.reconcile(None,'bad','1','')
+
+class CapabilityProbeOutputTests(unittest.TestCase):
+ def test_help_may_come_from_stderr_and_empty_baseline_is_rescanned(self):
+  help_text=watch.probe_text(b'', b'Usage of agy:\n  --agent  Select agent\n  agents  List agents\n', ['--help'])
+  empty={'fingerprint':'a'*64,'flags':[],'commands':[],'state':'BASELINE'}
+  result=watch.reconcile(empty,'a'*64,'1.5',help_text)
+  self.assertIn('--agent',result['flags'])
+  self.assertIn('agents',result['commands'])
+  self.assertEqual(result['state'],'BASELINE')
+
 if __name__=='__main__':unittest.main()

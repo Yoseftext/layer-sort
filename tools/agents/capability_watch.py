@@ -21,9 +21,13 @@ def reconcile(previous, fingerprint, version, help_text):
     if not re.fullmatch(r'[0-9a-f]{64}', fingerprint):
         raise ValueError('invalid CLI fingerprint')
     if previous and previous.get('fingerprint') == fingerprint:
-        return previous
+        if previous.get('flags') or previous.get('commands'):
+            return previous
+        previous = None  # discard an incomplete observation for this CLI
     flags = sorted(set(re.findall(r'(?m)^\s{2,}(--[a-z][a-z0-9-]+)\b', help_text)))
     commands = sorted(set(re.findall(r'(?m)^\s{2}([a-z][a-z0-9-]+)\s{2,}', help_text)))
+    if not flags and not commands:
+        raise ValueError('CLI help contained no recognized capabilities')
     old = set((previous or {}).get('flags', []) + (previous or {}).get('commands', []))
     new = set(flags + commands)
     return {'schema':1,'fingerprint':fingerprint,'version':version.strip()[:120],
@@ -54,6 +58,12 @@ def read_state(directory):
         return json.load(h)
 
 
+def probe_text(stdout, stderr, args):
+    # Antigravity CLI writes --help to stderr on this platform.
+    data = stdout + (b"\n" + stderr if args == ['--help'] else b"")
+    return data.decode('utf-8')
+
+
 def capture(args, temporary):
     global CHILD
     node=shutil.which('node')
@@ -64,7 +74,7 @@ def capture(args, temporary):
     try:
         out, err=CHILD.communicate(timeout=25)
         if CHILD.returncode != 0 or len(out)>512000: raise ValueError('read-only CLI probe failed')
-        return out.decode('utf-8')
+        return probe_text(out, err, args)
     finally:
         if CHILD.poll() is None:
             os.killpg(CHILD.pid,signal.SIGTERM)
@@ -87,7 +97,7 @@ def scan(directory):
     if metadata.get('target') != str(cli): raise ValueError('invalid pinned CLI metadata')
     fingerprint=metadata.get('sha256','')
     previous=read_state(directory)
-    if previous and previous.get('fingerprint') == fingerprint: return previous
+    if previous and previous.get('fingerprint') == fingerprint and (previous.get('flags') or previous.get('commands')): return previous
     version=capture(['--version'],temporary)
     help_text=capture(['--help'],temporary)
     result=reconcile(previous,fingerprint,version,help_text)
