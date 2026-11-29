@@ -1,5 +1,6 @@
 import copy
 import json
+import os
 import shutil
 import subprocess
 import importlib.util
@@ -36,6 +37,7 @@ class CheckpointTest(unittest.TestCase):
         plan = checkpoint.inspect(self.root, 'session1')
         self.assertEqual(plan['status'], 'RECONCILIATION_REQUIRED')
         self.assertEqual(plan['unresolved_active'], ['WORK-1'])
+        self.assertEqual(plan['pending_state_uncertain'], ['WORK-2'])
         self.assertEqual(plan['inventory'], inventory())
         self.assertEqual(plan['execution'], 'NONE')
         self.assertEqual(plan['verification'], 'UNVERIFIED_CLAIMS')
@@ -58,6 +60,13 @@ class CheckpointTest(unittest.TestCase):
             checkpoint.save(self.root, 'session2', invalid)
         with self.assertRaises(ValueError):
             checkpoint.inspect(self.root, '../escape')
+
+    def test_group_writable_existing_checkpoint_directory_is_rejected(self):
+        folder = self.root / '.runtime/agent-evidence/checkpoints'
+        folder.mkdir(parents=True, mode=0o700)
+        os.chmod(folder, 0o777)
+        with self.assertRaises(ValueError):
+            checkpoint.save(self.root, 'unsafe', inventory())
 
     def test_tampered_or_symlink_checkpoint_is_rejected(self):
         checkpoint.save(self.root, 'session1', inventory())
@@ -89,12 +98,13 @@ class CheckpointTest(unittest.TestCase):
         self.assertEqual(result['execution'], 'NONE')
         self.assertEqual(result['verification'], 'UNVERIFIED_CLAIMS')
 
-    def test_no_active_tasks_still_requires_manual_review(self):
+    def test_pending_tasks_may_have_changed_after_capture(self):
         inv = inventory()
         inv['active'] = []
         checkpoint.save(self.root, 'session1', inv)
         plan = checkpoint.inspect(self.root, 'session1')
-        self.assertEqual(plan['status'], 'MANUAL_REVIEW')
+        self.assertEqual(plan['status'], 'RECONCILIATION_REQUIRED')
+        self.assertEqual(plan['pending_state_uncertain'], ['WORK-2'])
         self.assertEqual(plan['execution'], 'NONE')
 
 

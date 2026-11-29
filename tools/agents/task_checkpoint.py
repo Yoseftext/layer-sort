@@ -43,6 +43,9 @@ def _directory(root):
             child = os.open(component, flags, dir_fd=fd)
             os.close(fd)
             fd = child
+            info = os.fstat(fd)
+            if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
+                raise ValueError('checkpoint directories must be owned and not group/world writable')
         return fd
     except Exception:
         os.close(fd)
@@ -145,10 +148,11 @@ def _inspect(root, filename, name):
         raise ValueError('invalid checkpoint')
     scheduler.validate(data['inventory'])
     unresolved = [task['id'] for task in data['inventory']['active']]
+    pending = [task['id'] for task in data['inventory']['pending']]
     head_matches = git_head(root) == data['head']
-    return {'status': 'RECONCILIATION_REQUIRED' if unresolved or not head_matches else 'MANUAL_REVIEW',
+    return {'status': 'RECONCILIATION_REQUIRED' if unresolved or pending or not head_matches else 'MANUAL_REVIEW',
             'checkpoint': name, 'captured_at': data['captured_at'], 'captured_head': data['head'],
-            'head_matches': head_matches, 'unresolved_active': unresolved,
+            'head_matches': head_matches, 'unresolved_active': unresolved, 'pending_state_uncertain': pending,
             'inventory': data['inventory'], 'execution': 'NONE', 'verification': 'UNVERIFIED_CLAIMS',
             'next_step': 'Inspect task state and side effects; prepare a fresh task only after reconciliation.'}
 
