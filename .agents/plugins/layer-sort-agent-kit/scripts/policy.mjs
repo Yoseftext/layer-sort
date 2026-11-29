@@ -1203,6 +1203,10 @@ export function admissionControl(dir, snapshot, grant, action, value, actor) {
         r.closing.step===value.stepIdx && r.closing.toolId===value.toolCall.id && r.transcriptPath===value.transcriptPath);
       if(found.length!==1) throw Error("Kill completion does not match a pending close");
       found[0].closing.post=true; changed=true;
+    } else if (action === "check") {
+      if (!nativeEvent(value, actor)) throw Error("Missing trusted native hook identity");
+      if (Array.isArray(state.reservations) && state.reservations.some(r => r.closing?.child === actor))
+        throw Error("Child authorization revoked when its tracked kill began");
     } else if (action === "set") {
       if (!Number.isInteger(value) || value < 1 || value > 16 || value < state.used + 1)
         throw Error("Capacity must be 1..16 and include all reserved slots");
@@ -1230,6 +1234,18 @@ export function evaluate(payload, taskWriteAllowlists = WORKTREE_TASK_WRITE_ALLO
 
   if (/remote[_\s-]*desktop[_\s-]*commander|desktop[_\s-]*commander/i.test(toolName)) {
     return deny("Agents must not inherit or invoke Remote Desktop Commander.");
+  }
+
+  // In a prepared session, a tracked direct child loses future hook access as
+  // soon as the lead begins a verifiable kill. Keep the tombstone after reap.
+  // Calls admitted before this check completes may already be in flight.
+  if (payload.hookEventName !== "PostToolUse" &&
+      (process.env.LS_AGENT_ADMISSION_DIR || process.env.LS_POLICY_SNAPSHOT)) {
+    const active = getActiveWorktreeRoot(payload);
+    const grant = active && getTaskWritePolicy(active, taskWriteAllowlists);
+    const check = admissionControl(process.env.LS_AGENT_ADMISSION_DIR, process.env.LS_POLICY_SNAPSHOT,
+                                   grant, "check", payload, payload.conversationId);
+    if (check.decision !== "allow") return check;
   }
 
   const worktreeWriteDecision = evaluateWorktreeWriteTool(toolName, payload, taskWriteAllowlists);

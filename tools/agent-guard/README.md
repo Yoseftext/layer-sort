@@ -281,3 +281,16 @@ requested subset and shorter expiry are not enforced by this command. The lead
 must use existing native task controls, the phone lock and the actual Hook, and
 must report these limitations. No agent can use this command to create, widen,
 renew or revoke an authorization.
+
+For a direct leaf child whose identity can be uniquely resolved from the
+lead's native invocation transcript, a tracked native kill now denies that
+conversation's subsequent PreToolUse calls as soon as the kill begins. The
+deny remains even after a confirmed kill releases its capacity slot; a failed
+or unconfirmed kill also remains closed. The lead and other conversations keep
+their existing parent scope. This requires a prepared session, valid admission
+state and the native hook identity; missing or unfamiliar identity fails closed.
+A call admitted before the kill starts can still be in flight. Kills that cannot
+be tracked (including non-leaf or unmatched children) remain permitted but do
+not create this revocation. This is application policy, not isolation from a
+same-user process, and native runtime behavior has not been established by the
+local tests. It is not a child grant, shorter expiry, or selective file scope.

@@ -115,3 +115,30 @@ test('native pre and post hook payloads reserve, close, and confirm through poli
   f.release();
  }
 });
+
+test('identified direct child loses future hook access when its tracked kill begins',async()=>{
+ const f=setup(),oldDir=process.env.LS_AGENT_ADMISSION_DIR,oldPin=process.env.LS_POLICY_SNAPSHOT;
+ process.env.LS_AGENT_ADMISSION_DIR=f.dir;process.env.LS_POLICY_SNAPSHOT=f.snapshot;
+ const root=process.cwd(),registry={[path.basename(root)]:{...f.grant,taskId:'TASK-TEST',files:[]}};
+ const {evaluate}=await import('../../.agents/plugins/layer-sort-agent-kit/scripts/policy.mjs');
+ const event=(actor)=>({conversationId:actor,stepIdx:10,transcriptPath:path.join(f.home,'.gemini/antigravity-cli/brain',actor,'.system_generated/logs/transcript_full.jsonl'),hookEventName:'PreToolUse',workspacePaths:[root],toolCall:{id:'call_20',name:'manage_task',args:{}}});
+ try {
+  f.write(records());assert.equal(invoke(f).decision,'allow');
+  assert.equal(evaluate(event(child),registry).decision,'allow');
+  assert.equal(closing(f).decision,'allow');
+  for (const name of ['manage_task','write_file','run_command','invoke_subagent']) {
+   const denied=evaluate({...event(child),toolCall:{id:'call_20',name,args:{}}},registry);
+   assert.equal(denied.decision,'deny',name);assert.match(denied.reason,/authorization revoked/);
+  }
+  assert.equal(evaluate(event(rootId),registry).decision,'allow');
+  assert.equal(evaluate({...event(child),conversationId:undefined},registry).decision,'deny');
+  assert.equal(post(f).decision,'allow');assert.equal(f.call('status').used,0);
+  assert.equal(evaluate(event(child),registry).decision,'deny');
+  fs.writeFileSync(path.join(f.dir,'state.json'),'{');
+  assert.equal(evaluate(event(rootId),registry).decision,'deny');
+ }finally{
+  if(oldDir===undefined)delete process.env.LS_AGENT_ADMISSION_DIR;else process.env.LS_AGENT_ADMISSION_DIR=oldDir;
+  if(oldPin===undefined)delete process.env.LS_POLICY_SNAPSHOT;else process.env.LS_POLICY_SNAPSHOT=oldPin;
+  f.release();
+ }
+});
