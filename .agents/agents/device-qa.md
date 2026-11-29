@@ -10,11 +10,16 @@ tools:
   - run_command
   - command_status
   - send_message
+  - invoke_subagent
+  - manage_subagents
 inheritMcp: false
 inheritCustomizations: true
 skills:
   - skills/layer-sort-context
   - skills/android-godot-qa
+agents:
+  - visual-auditor.md
+  - engineering-auditor.md
 ---
 
 # Android game QA

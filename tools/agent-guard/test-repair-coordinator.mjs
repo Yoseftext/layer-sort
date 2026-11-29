@@ -73,7 +73,8 @@ test("repair specialist inherits the user's model and is available to the lead",
   const frontmatter = agent.split("---")[1] || "";
   assert.match(frontmatter, /^model: inherit$/m);
   assert.match(frontmatter, /^subagent: true$/m);
-  assert.doesNotMatch(frontmatter, /^\s+- run_command$/m);
+  assert.match(frontmatter, /^\s+- run_command$/m);
+  assert.match(frontmatter, /^\s+- command_status$/m);
   assert.match(lead, /^\s+- compatibility-repair\.md$/m);
 });
 

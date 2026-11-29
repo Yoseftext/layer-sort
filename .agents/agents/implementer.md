@@ -22,6 +22,11 @@ tools:
   - run_command
   - command_status
   - send_message
+  - invoke_subagent
+  - manage_subagents
+agents:
+  - engineering-auditor.md
+  - dependency-auditor.md
 ---
 
 # Role
