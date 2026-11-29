@@ -85,6 +85,14 @@ test("rejects kill_all, text-only, mismatched count or target, and contradictory
   }
 });
 
+test("rejects failure words inside the native killed roles line", () => {
+  for (const word of ["error", "failed", "failure", "denied", "unable"]) {
+    const records = killing();
+    records[1].content = records[1].content.replace("Trace Worker Reader", `Trace ${word.toUpperCase()} Reader`);
+    assert.equal(verifyKill(records, 7, [child]), false, word);
+  }
+});
+
 test("fails closed on malformed input and invalid step indices", () => {
   for (const records of [null, {}, "text", [null], [1]]) {
     assert.equal(resolveInvocation(records, 3), null);

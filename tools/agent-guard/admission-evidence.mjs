@@ -76,6 +76,6 @@ export function verifyKill(records, stepIndex, targetIds) {
       !matched.args.ConversationIds.every((id) => targetIds.includes(id))) return false;
   const match = KILL.exec(matched.content);
   if (!match || Number(match[1]) !== targetIds.length ||
-      /\\b(?:error|failed|failure|denied|unable)\\b/i.test(match[2])) return false;
+      /\b(?:error|failed|failure|denied|unable)\b/i.test(match[2])) return false;
   return true;
 }
