@@ -177,8 +177,15 @@ def recommend(snapshot: dict[str, Any], configured_max: int = 4) -> dict[str, An
             total = min(total, 2)
             reasons.append("reduced cgroup memory headroom")
     elif status != "unlimited_visible":
-        total = min(total, 2)
-        reasons.append("process memory limit unknown; conservative cap")
+        # Host memory is not a process limit. Permit only one additional slot
+        # when observable headroom and CPU load are ample; retain the unknown.
+        ample = (status != "finite_visible" and isinstance(available, int) and isinstance(host_total, int)
+                 and host_total > 0 and available >= 2048 * MIB
+                 and available / host_total >= 0.25
+                 and isinstance(cores, int) and cores >= 3
+                 and isinstance(load, (int, float)) and load < 0.9 * cores)
+        total = min(total, 3 if ample else 2)
+        reasons.append("process memory limit unknown; bounded cap based on observable resources")
 
     temperatures = [x["celsius"] for x in thermal.get("cpu_sensor_samples_celsius", [])
                     if isinstance(x.get("celsius"), (int, float))]

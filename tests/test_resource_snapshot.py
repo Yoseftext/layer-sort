@@ -36,8 +36,25 @@ class ResourceSnapshotTests(unittest.TestCase):
     def test_unknown_memory_limit_uses_conservative_advice(self):
         self.sample["memory"]["process_limit_status"] = "unknown_not_resolved"
         result = resource.recommend(self.sample)
-        self.assertLessEqual(result["parallel_tasks_including_main"], 2)
+        self.assertEqual(result["parallel_tasks_including_main"], 3)
         self.assertIn("process_memory_limit", result["unknowns"])
+
+    def test_unknown_process_limit_does_not_override_weak_telemetry(self):
+        self.sample["memory"]["process_limit_status"] = "unknown_not_resolved"
+        self.sample["memory"]["host_available_bytes"] = 1024 * resource.MIB
+        self.assertLessEqual(resource.recommend(self.sample)["parallel_tasks_including_main"], 2)
+        self.sample["memory"]["host_available_bytes"] = 4 * 1024 * resource.MIB
+        self.sample["cpu"]["one_minute_load_average"] = None
+        self.assertLessEqual(resource.recommend(self.sample)["parallel_tasks_including_main"], 2)
+        self.sample["cpu"]["one_minute_load_average"] = 1
+        self.sample["memory"]["process_limit_status"] = "finite_visible"
+        self.assertLessEqual(resource.recommend(self.sample)["parallel_tasks_including_main"], 2)
+        self.sample["memory"]["process_limit_status"] = "unknown_not_resolved"
+        self.sample["thermal"]["cpu_sensor_samples_celsius"] = [{"celsius": 86}]
+        self.assertEqual(resource.recommend(self.sample)["parallel_tasks_including_main"], 1)
+        self.sample["thermal"]["cpu_sensor_samples_celsius"] = []
+        self.sample["battery"] = {"percent": 5, "status": "discharging"}
+        self.assertEqual(resource.recommend(self.sample)["parallel_tasks_including_main"], 1)
 
 
 if __name__ == "__main__":
