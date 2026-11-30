@@ -178,9 +178,10 @@ Records are UNVERIFIED_CLAIM: use `tools/device-tests/agentctl learn evidence TA
 to check whether a bounded local evidence file changed since recording, then
 inspect the evidence independently. An unchanged hash only means current bytes match a locally recorded, untrusted
 baseline; it does not establish provenance, tamper-proof integrity or a correct
-claim. The lookup uses the latest 50 global records, rejects duplicate task IDs,
-and returns the category, claimed status and timestamp for correlation. Older
-records may be outside this window, and evidence may have NO_BASELINE or UNAVAILABLE. Never treat a recorded PASS as independent verification. Research specialists propose
+claim. The lookup scans the latest 64 KiB of the log, rejects duplicate task IDs
+within that window, and returns the category, claimed status and timestamp for
+correlation. Older records may be outside this window, and evidence may have
+NO_BASELINE or UNAVAILABLE. Never treat a recorded PASS as independent verification. Research specialists propose
 small free, compatible improvements and a reversible test; implement only in
 actual granted files and validate the affected behavior. Preserve failed and
 UNKNOWN outcomes rather than training on invented success. The store does not

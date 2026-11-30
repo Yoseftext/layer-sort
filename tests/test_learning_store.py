@@ -97,6 +97,19 @@ class LearningStoreTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'ambiguous'):
                 learning.evidence_status(root, 'TASK-ONE')
 
+    def test_duplicate_visible_in_category_but_older_than_global_fifty_is_ambiguous(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'result.log').write_text('first')
+            learning.record(root, 'TASK-DUPLICATE', 'game', 'PASS', 'result.log', 'first')
+            for number in range(51):
+                learning.record(root, f'AGENT-{number:03}', 'agents', 'UNKNOWN', 'none', 'claim')
+            (root / 'result.log').write_text('second')
+            learning.record(root, 'TASK-DUPLICATE', 'agents', 'PASS', 'result.log', 'second')
+            self.assertEqual(len(learning.recent(root, 'game')), 1)
+            with self.assertRaisesRegex(ValueError, 'ambiguous'):
+                learning.evidence_status(root, 'TASK-DUPLICATE')
+
     def test_evidence_without_baseline_or_with_symlink_is_not_verified(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

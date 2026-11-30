@@ -88,7 +88,7 @@ def evidence_digest(root, reference):
 def evidence_status(root, task):
     if not isinstance(task, str) or not ID.fullmatch(task):
         raise ValueError('invalid task ID')
-    items = [item for item in recent(root) if isinstance(item, dict) and item.get('task') == task]
+    items = [item for item in recent(root, full_window=True) if isinstance(item, dict) and item.get('task') == task]
     if not items:
         raise ValueError('task not found in recent learning window')
     if len(items) != 1:
@@ -125,7 +125,7 @@ def record(root, task, category, status, evidence, note):
     return item
 
 
-def recent(root, category=None):
+def recent(root, category=None, *, full_window=False):
     if category is not None and category not in CATEGORIES:
         raise ValueError('invalid category')
     fd = _open_store(root)
@@ -138,7 +138,7 @@ def recent(root, category=None):
             content = content.partition(b'\n')[2]
         lines = content.splitlines()
         if category is None:
-            return [json.loads(line) for line in lines[-50:]]
+            return [json.loads(line) for line in (lines if full_window else lines[-50:])]
         items = [json.loads(line) for line in lines]
         if any(not isinstance(item, dict) for item in items):
             raise ValueError('invalid learning entry')
