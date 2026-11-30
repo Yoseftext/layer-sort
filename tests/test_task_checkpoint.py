@@ -78,6 +78,33 @@ class CheckpointTest(unittest.TestCase):
         with self.assertRaises(OSError):
             checkpoint.inspect(self.root, 'session2')
 
+    def test_worktree_state_detects_tracked_and_untracked_changes_without_paths(self):
+        subprocess.run(['git', 'init', '-q', str(self.root)], check=True)
+        tracked = self.root / 'tracked.txt'
+        tracked.write_text('original')
+        subprocess.run(['git', '-C', str(self.root), 'add', 'tracked.txt'], check=True)
+        subprocess.run(['git', '-C', str(self.root), '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+                        'commit', '-q', '-m', 'base'], check=True)
+        self.assertEqual(checkpoint.worktree_state(self.root), 'CLEAN')
+        tracked.write_text('changed')
+        self.assertEqual(checkpoint.worktree_state(self.root), 'DIRTY')
+        subprocess.run(['git', '-C', str(self.root), 'checkout', '--', 'tracked.txt'], check=True)
+        (self.root / 'untracked.txt').write_text('new')
+        self.assertEqual(checkpoint.worktree_state(self.root), 'DIRTY')
+
+    def test_unknown_worktree_state_requires_reconciliation(self):
+        inv = {'active': [], 'pending': [], 'completed': [], 'stop': False}
+        checkpoint.save(self.root, 'session1', inv)
+        with patch.object(checkpoint, 'worktree_state', return_value='UNKNOWN'):
+            result = checkpoint.inspect(self.root, 'session1')
+        self.assertEqual(result['worktree_state'], 'UNKNOWN')
+        self.assertEqual(result['status'], 'RECONCILIATION_REQUIRED')
+        self.assertEqual(result['execution'], 'NONE')
+        with patch.object(checkpoint, 'worktree_state', return_value='DIRTY'):
+            self.assertEqual(checkpoint.inspect(self.root, 'session1')['status'], 'RECONCILIATION_REQUIRED')
+        with patch.object(checkpoint, 'worktree_state', return_value='CLEAN'):
+            self.assertEqual(checkpoint.inspect(self.root, 'session1')['status'], 'MANUAL_REVIEW')
+
     def test_agentctl_wrapper_saves_and_inspects_without_replay(self):
         source = Path(__file__).resolve().parents[1]
         for name in ('tools/device-tests/agentctl', 'tools/agents/task_checkpoint.py', 'tools/agents/schedule_tasks.py'):

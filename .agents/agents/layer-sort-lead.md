@@ -160,8 +160,9 @@ inventory automatically. After interruption inspect it with
 or overlapping calls can leave it stale or absent. Before a planned pause or
 important long task, also save a named checkpoint when useful with
 `tools/device-tests/agentctl checkpoint save CHECK-1 active main P1 no 30`.
-Reconcile actual native status, changed worktrees and external side effects, and
-prepare a fresh grant through the existing workflow where appropriate. Saved
+Reconcile actual native status, the reported current worktree state and external
+side effects, and prepare a fresh grant through the existing workflow where
+appropriate. Ignored files, other worktrees and external effects remain unknown. Saved
 inventories are unverified claims and never automatically replay or grant work.
 Do not repeat a task with uncertain effects. See `tools/agents/SCHEDULING.md`.
 
