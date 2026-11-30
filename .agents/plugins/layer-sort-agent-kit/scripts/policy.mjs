@@ -1311,7 +1311,7 @@ export function evaluate(payload, taskWriteAllowlists = WORKTREE_TASK_WRITE_ALLO
                                    grant, "check", payload, payload.conversationId);
     if (check.decision !== "allow") return check;
     if (check.childScope) {
-      const safeTools=new Set(["view_file","read_file","list_dir","find_by_name","grep_search","send_message","manage_task"]);
+      const safeTools=new Set(["view_file","read_file","list_dir","find_by_name","grep_search","send_message"]);
       if (WORKTREE_WRITE_PATH_FIELDS[toolName]) {
         const requested=payload?.toolCall?.args?.[WORKTREE_WRITE_PATH_FIELDS[toolName]];
         if (typeof requested !== "string" || !path.isAbsolute(requested) ||

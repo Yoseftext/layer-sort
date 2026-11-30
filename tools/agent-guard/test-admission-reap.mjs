@@ -156,7 +156,7 @@ test('optional native child scope restricts future calls, expires, and can be re
   assert.equal(evaluate(bind(rootId,['outside.txt']),registry).decision,'deny');
   assert.equal(evaluate(bind(),registry).decision,'allow');
   assert.equal(evaluate(event(child,'write_file',{Path:path.join(root,'README.md'),Content:'x'}),registry).decision,'allow');
-  for(const [name,args] of [['write_file',{Path:path.join(root,'AGENTS.md'),Content:'x'}],['run_command',{CommandLine:'pwd',Cwd:root}],['invoke_subagent',{TypeName:'worker'}]])
+  for(const [name,args] of [['write_file',{Path:path.join(root,'AGENTS.md'),Content:'x'}],['run_command',{CommandLine:'pwd',Cwd:root}],['manage_task',{Action:'send_input'}],['invoke_subagent',{TypeName:'worker'}]])
    assert.equal(evaluate(event(child,name,args),registry).decision,'deny',name);
   assert.equal(evaluate(event(rootId,'manage_task'),registry).decision,'allow');
   assert.equal(evaluate(bind(),registry).decision,'deny');
