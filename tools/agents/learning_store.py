@@ -91,15 +91,18 @@ def evidence_status(root, task):
     items = [item for item in recent(root) if isinstance(item, dict) and item.get('task') == task]
     if not items:
         raise ValueError('task not found in recent learning window')
-    item = items[-1]
+    if len(items) != 1:
+        raise ValueError('ambiguous task ID in recent learning window')
+    item = items[0]
     baseline = item.get('evidence_sha256')
     if not isinstance(baseline, str) or not re.fullmatch(r'[0-9a-f]{64}', baseline):
         integrity = 'NO_BASELINE'
     else:
         current = evidence_digest(root, item.get('evidence_ref'))
         integrity = 'UNAVAILABLE' if current is None else ('UNCHANGED' if current == baseline else 'CHANGED')
-    return {'task': task, 'evidence_ref': item.get('evidence_ref'), 'integrity': integrity,
-            'verification': 'UNVERIFIED_CLAIM', 'note': 'Integrity only; independently review the evidence and claim.'}
+    return {'task': task, 'category': item.get('category'), 'claimed_status': item.get('status'),
+            'recorded_at': item.get('timestamp'), 'evidence_ref': item.get('evidence_ref'), 'integrity': integrity,
+            'verification': 'UNVERIFIED_CLAIM', 'note': 'Local baseline match only; independently review the evidence and claim.'}
 
 
 def record(root, task, category, status, evidence, note):

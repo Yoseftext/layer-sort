@@ -37,7 +37,7 @@ def worktree_state(root):
     try:
         result = subprocess.run(
             ['git', '--no-optional-locks', '-c', 'core.fsmonitor=false', '-C', str(root),
-             'status', '--porcelain=v1', '-z', '--untracked-files=normal'],
+             'status', '--porcelain=v1', '-z', '--untracked-files=normal', '--ignore-submodules=none'],
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True, timeout=10)
         return 'DIRTY' if result.stdout else 'CLEAN'
     except (OSError, subprocess.SubprocessError):
@@ -166,7 +166,7 @@ def _inspect(root, filename, name):
     current_worktree = worktree_state(root)
     return {'status': 'RECONCILIATION_REQUIRED' if unresolved or pending or not head_matches or current_worktree != 'CLEAN' else 'MANUAL_REVIEW',
             'checkpoint': name, 'captured_at': data['captured_at'], 'captured_head': data['head'],
-            'head_matches': head_matches, 'worktree_state': current_worktree,
+            'head_matches': head_matches, 'worktree_state': current_worktree, 'worktree_state_source': 'git_status',
             'unresolved_active': unresolved, 'pending_state_uncertain': pending,
             'inventory': data['inventory'], 'execution': 'NONE', 'verification': 'UNVERIFIED_CLAIMS',
             'next_step': 'Inspect task state and side effects; prepare a fresh task only after reconciliation.'}

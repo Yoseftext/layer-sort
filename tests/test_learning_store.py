@@ -79,10 +79,23 @@ class LearningStoreTests(unittest.TestCase):
             result = learning.evidence_status(root, 'TASK-ONE')
             self.assertEqual(result['integrity'], 'UNCHANGED')
             self.assertEqual(result['verification'], 'UNVERIFIED_CLAIM')
+            self.assertEqual(result['category'], 'agents')
+            self.assertEqual(result['claimed_status'], 'PASS')
+            self.assertTrue(result['recorded_at'])
             evidence.write_text('changed output')
             self.assertEqual(learning.evidence_status(root, 'TASK-ONE')['integrity'], 'CHANGED')
             evidence.unlink()
             self.assertEqual(learning.evidence_status(root, 'TASK-ONE')['integrity'], 'UNAVAILABLE')
+
+    def test_duplicate_task_id_cannot_correlate_to_wrong_observation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'result.log').write_text('first')
+            learning.record(root, 'TASK-ONE', 'game', 'PASS', 'result.log', 'first')
+            (root / 'result.log').write_text('second')
+            learning.record(root, 'TASK-ONE', 'agents', 'PASS', 'result.log', 'second')
+            with self.assertRaisesRegex(ValueError, 'ambiguous'):
+                learning.evidence_status(root, 'TASK-ONE')
 
     def test_evidence_without_baseline_or_with_symlink_is_not_verified(self):
         with tempfile.TemporaryDirectory() as directory:
