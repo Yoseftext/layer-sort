@@ -309,8 +309,8 @@ files for a read-only child. Only the native `implementer`, `game-research`, `ag
 `creative-director`, `level-engineer`, and `compatibility-repair` specialists
 can receive write files; each file must be an exact member of the parent grant.
 Reviewers, auditors, and all other roles can be bound read-only. A bound child can use the existing guarded read
-and coordination tools, but cannot run shell commands or invoke further
-children; its writes are limited to the listed files and still pass the parent
+and messaging tools, but cannot run shell commands, control processes or invoke
+further children; its writes are limited to the listed files and still pass the parent
 policy. Read access follows the existing parent read policy and is not limited
 to the write-file list. A binding cannot be renewed or replaced. Expired or
 revoked children are denied future hook calls. Only the lead may bind or revoke;

@@ -155,6 +155,16 @@ test('optional native child scope restricts future calls, expires, and can be re
   assert.equal(evaluate(bind(child),registry).decision,'deny');
   assert.equal(evaluate(bind(rootId,['outside.txt']),registry).decision,'deny');
   assert.equal(evaluate(bind(),registry).decision,'allow');
+  // Simulate the native PreToolUse event above, then execute the real wrapper
+  // against the pinned policy. This is not a native Antigravity acceptance test.
+  const scripts=path.join(f.snapshot,'scripts');fs.mkdirSync(scripts,{mode:0o700});
+  fs.copyFileSync(path.join(root,'.agents/plugins/layer-sort-agent-kit/scripts/policy.mjs'),path.join(scripts,'policy.mjs'));
+  fs.copyFileSync(path.join(root,'.agents/plugins/layer-sort-agent-kit/scripts/admission-evidence.mjs'),path.join(scripts,'admission-evidence.mjs'));
+  fs.writeFileSync(path.join(scripts,'task-grants.json'),JSON.stringify(registry),{mode:0o600});
+  const {spawnSync}=await import('node:child_process');
+  const wrapped=spawnSync('tools/device-tests/agentctl',['child-scope','bind',child,'60','README.md'],{cwd:root,encoding:'utf8',env:{...process.env,HOME:f.home}});
+  assert.equal(wrapped.status,0,wrapped.stdout+wrapped.stderr);
+  assert.deepEqual(JSON.parse(wrapped.stdout).scope.files,['README.md']);
   assert.equal(evaluate(event(child,'write_file',{Path:path.join(root,'README.md'),Content:'x'}),registry).decision,'allow');
   for(const [name,args] of [['write_file',{Path:path.join(root,'AGENTS.md'),Content:'x'}],['run_command',{CommandLine:'pwd',Cwd:root}],['manage_task',{Action:'send_input'}],['invoke_subagent',{TypeName:'worker'}]])
    assert.equal(evaluate(event(child,name,args),registry).decision,'deny',name);
@@ -162,6 +172,9 @@ test('optional native child scope restricts future calls, expires, and can be re
   assert.equal(evaluate(bind(),registry).decision,'deny');
   const revoke=event(rootId,'run_command',{CommandLine:`tools/device-tests/agentctl child-scope revoke ${child}`,Cwd:root});
   assert.equal(evaluate(revoke,registry).decision,'allow');
+  const revoked=spawnSync('tools/device-tests/agentctl',['child-scope','revoke',child],{cwd:root,encoding:'utf8',env:{...process.env,HOME:f.home}});
+  assert.equal(revoked.status,0,revoked.stdout+revoked.stderr);
+  assert.equal(JSON.parse(revoked.stdout).scope.revoked,true);
   assert.equal(evaluate(event(child,'manage_task'),registry).decision,'deny');
  }finally{
   if(oldDir===undefined)delete process.env.LS_AGENT_ADMISSION_DIR;else process.env.LS_AGENT_ADMISSION_DIR=oldDir;

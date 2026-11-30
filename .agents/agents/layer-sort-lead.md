@@ -98,7 +98,16 @@ where applicable the verified build; the launcher verifies and revokes it.
 Use `tools/device-tests/agentctl delegation-check CHILD-TASK implementer 60 read README.md`
 with the actual task, specialist and allowed files before delegating. WITHIN_PARENT
 is an advisory subset check: it does not create a child grant or enforce a child
-expiry. Native children inherit the actual parent scope; do not claim isolation.
+expiry. Native children inherit the actual parent scope initially. After a
+uniquely identified direct leaf child is created, the lead may optionally use
+`tools/device-tests/agentctl child-scope bind CHILD-UUID 120 README.md` to
+restrict subsequent tool calls to a parent-capped write list and deadline, then
+`tools/device-tests/agentctl child-scope revoke CHILD-UUID` when it finishes or is no longer needed.
+Omit files for read-only; bound children cannot run commands or delegate. The
+binding is not retroactive and cannot stop calls already in flight; it has local
+simulated-hook evidence only. For a task requiring restriction from its very
+first action, use a separately prepared narrow task grant rather than claiming
+this child scope supplies one. See `tools/agent-guard/README.md`.
 Within a platform-exposed delegation grant the lead may assign or narrow scope,
 but cannot create broader authority, override a denied Hook, or claim a grant
 was issued or revoked without observing it. If preparation is not available to
@@ -189,7 +198,7 @@ it; ambiguous or nested cases remain reserved until session end. This behavior
 is locally tested but not yet verified in a real session. Fresh resource advice
 limits new admissions; missing or stale telemetry falls back to configured
 capacity. Reservations are not live task counts or independent child grants.
-Tools and task permissions are inherited by children. Capacity changes are
+Unbound children inherit task permissions; optional bound scopes narrow later calls. Capacity changes are
 accepted only from the first authenticated conversation to invoke an agent or
 set capacity in the session.
 
