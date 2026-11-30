@@ -73,6 +73,25 @@ def probe_text(stdout, stderr, args):
     return data.decode('utf-8')
 
 
+
+def stop_child(child):
+    """Stop and reap the local probe, including one that ignores SIGTERM."""
+    if child.poll() is not None:
+        return
+    try:
+        os.killpg(child.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+    try:
+        child.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(child.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        child.wait(timeout=5)
+
+
 def capture(args, temporary):
     global CHILD
     node=shutil.which('node')
@@ -85,10 +104,10 @@ def capture(args, temporary):
         if CHILD.returncode != 0 or len(out)>512000 or len(err)>512000: raise ValueError('read-only CLI probe failed')
         return probe_text(out, err, args)
     finally:
-        if CHILD.poll() is None:
-            os.killpg(CHILD.pid,signal.SIGTERM)
-            CHILD.wait(timeout=5)
-        CHILD=None
+        try:
+            stop_child(CHILD)
+        finally:
+            CHILD=None
 
 
 def stop(_signal, _frame):

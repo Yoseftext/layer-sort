@@ -123,4 +123,16 @@ class CapabilityEvidenceTests(unittest.TestCase):
    self.assertEqual(status['probe_evidence']['fingerprint'],'a'*64)
    self.assertFalse(status['verified'])
 
+class CapabilityCleanupTests(unittest.TestCase):
+ def test_unresponsive_probe_is_force_stopped_and_reaped(self):
+  import signal, subprocess
+  from unittest.mock import Mock, patch, call
+  child=Mock(pid=1234)
+  child.poll.side_effect=[None, None]
+  child.wait.side_effect=[subprocess.TimeoutExpired('probe', 5), 0]
+  with patch.object(watch.os,'killpg') as kill:
+   watch.stop_child(child)
+  self.assertEqual(kill.call_args_list,[call(1234,signal.SIGTERM),call(1234,signal.SIGKILL)])
+  self.assertEqual(child.wait.call_count,2)
+
 if __name__=='__main__':unittest.main()
