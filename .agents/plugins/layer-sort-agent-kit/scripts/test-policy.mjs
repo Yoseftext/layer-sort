@@ -74,6 +74,8 @@ assert.equal(decision("run_command", "tools/device-tests/device_qa.py status"), 
 assert.equal(decision("run_command", "adb devices -l"), "deny");
 assert.equal(decision("run_command", "/usr/bin/adb devices -l"), "deny");
 assert.equal(decision("run_command", "python3 -c print(1)"), "deny");
+// Project Hook denies the unapproved probe independently of any RDC global configuration.
+assert.equal(decision("run_command", "node --version"), "deny");
 
 // Executable identity must not be inferred from basename alone.
 assert.equal(decision("run_command", "./git status --short"), "deny");

@@ -67,9 +67,11 @@ Provide read-only `--status`, explicit full `--check`, and normal launch behavio
 
 Preflight required host tools before running tests. Prefer `sha256sum`, fall back to `shasum -a 256`; require `realpath`, the appropriate executable-format inspection tool, and Node for the current harness. Use `flock` when present and the atomic-directory lock fallback otherwise. The current supported target is the inspected Linux ARM64/glibc PRoot environment. macOS, native Termux/Bionic, other architectures, and other executable formats remain `UNSUPPORTED/UNKNOWN` until their adapters are implemented and tested; do not infer portability from command availability alone.
 
-## Node restriction
+## Node and project-scoped permissions
 
-Do not remove Node from the persistent Remote Desktop Commander blocklist. The trusted launcher may use Node internally for its fixed, reviewed guard/evaluator code. Tests that require Node must be invoked through a fixed, hash-verified test wrapper/subshell with a scoped test environment and exact test entrypoints. The Antigravity agent must not receive unrestricted Node execution; only explicitly reviewed test commands may be allowed by the project policy. No persistent blocklist change is part of this decision.
+Owner decision, 2026-11-30: this ADR does not require Node in the persistent Remote Desktop Commander blocklist, and project compatibility must not depend on any global Node block. Do not alter global RDC settings for this project. This decision supersedes the prior Node blocklist requirement, rather than creating a temporary exception.
+
+The trusted launcher and compatibility harness may use Node. Antigravity tool requests remain subject to the project Hook, task grants, and reviewed command policy. The active negative probe for `node --version` tests that project policy, independently of RDC global configuration; it is not evidence of OS isolation. Existing explicitly reviewed test entrypoints remain governed by project policy. Other compatibility checks and permission requirements in this ADR remain in force.
 
 ## Rollout and acceptance
 
@@ -81,7 +83,7 @@ Implementation occurs on a dedicated Worktree/branch. Required tests include:
 - hard-fail versus soft-warning classification;
 - real CLI positive and active negative probes;
 - `--status`, `--check`, cache hit, cache miss, and rollback to a previously approved fingerprint;
-- Node remains blocked in persistent RDC configuration before and after test execution, including failure/interrupt paths.
+- The project Hook denies the unapproved Node probe and enforces reviewed project test commands without relying on or changing persistent RDC configuration; verify failure and interrupt paths as applicable.
 
 An independent Reviewer must inspect the exact patch and evidence. A successful local unit suite alone does not establish runtime compatibility. No automatic policy edits, package upgrades, global settings changes, Git commits, pushes, PR merges, phone installation, or OS-level isolation are authorized by this ADR.
 
