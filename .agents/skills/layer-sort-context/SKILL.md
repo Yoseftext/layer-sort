@@ -5,13 +5,15 @@ description: Load Layer Sort's controlling documents, current owner-authorized s
 
 # Layer Sort Context
 
-Before any task:
-
-1. Read repository-root `AGENTS.md`.
-2. Read `docs/current/00-START-HERE.md`.
-3. Read only the relevant sections of `docs/current/01-UX-ART.md`, `02-ENGINEERING.md`, `03-PRODUCTION.md`, `04-AGENT-OPERATIONS.md`, and `05-QA-TEST-CATALOG.md`.
-4. Read the latest applicable approved ADR when a decision is involved.
-5. Check the live branch, HEAD, worktree, and active PR. Historical notes do not establish live state.
+Use the task's supplied, current project context first. Apply repository-root
+`AGENTS.md` and the controlling decisions below. Read `docs/current/00-START-HERE.md`,
+the relevant sections of the project documents, and applicable ADRs when needed
+to resolve the current task; follow AGENTS.md reading order, including
+`docs/current/04-AGENT-OPERATIONS.md` for G1.5 agent work. Reuse current
+verified context and do not reload unrelated guidance. Check branch,
+HEAD or worktree when the task depends on their state, and check a PR only for
+PR work. Historical notes alone do not establish current state. Do not inspect
+phone or device status unless the task actually requires it.
 
 ## Authority
 

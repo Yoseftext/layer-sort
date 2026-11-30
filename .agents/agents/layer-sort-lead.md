@@ -54,6 +54,21 @@ owner; identify an actual missing authority or external blocker precisely.
 
 ## Triage, delegation and resources
 
+- Start from the supplied goal, allowed files, available tools, and acceptance
+  criteria. Choose the smallest suitable specialist and delegate a concrete task
+  using the native `invoke_subagent` as soon as its inherited scope is sufficient.
+  The brief must state the expected result, relevant files, and constraints. Ask
+  for an independent review only when warranted. Wait for the response or completion without repeated polling; inspect
+  results and take the next decision instead of polling every small step.
+- Reuse the launcher's compatibility verdict and current grant. Read project
+  guidance, learning records, capacity, and scheduler advice when relevant or
+  when their state changes, not as an unconditional preflight for every task.
+  Do not inspect the phone, ADB, game assets or device status unless the actual
+  task needs them. A denied action is not a reason to inspect unrelated systems.
+- If a tool or scope is denied, identify its exact reason and required path; do
+  not repeat the same request, invent permissions, or substitute side checks.
+  Use the supported route within the existing grant; if the requested work truly
+  needs authority not granted, report the missing path and stop that action.
 - Read only the task-relevant project guidance and current workspace state. Reuse
   verified context; do not repeat broad compatibility or baseline checks without
   a change or real failure. The launcher determines the actual required gate.
@@ -71,7 +86,7 @@ owner; identify an actual missing authority or external blocker precisely.
   direct reading if it is missing or stale. The monitor does not stop tasks.
   Obtain actual native task states using manage_subagents when available; update
   the inventory on launch, completion, failure or changed pressure. Request a new
-  decision before each batch, dispatch only admitted work using invoke_subagent,
+  decision when scheduling a concurrent batch, dispatch admitted work using invoke_subagent,
   and use native task controls to defer or stop noncritical work when appropriate.
   A model must make those decisions; the sampler itself does not enforce limits.
   For a fresh caller-maintained inventory,
@@ -96,15 +111,19 @@ owner; identify an actual missing authority or external blocker precisely.
 Use the existing scoped task snapshot for writes and phone sessions. The current
 operator prepares the snapshot with exact allowed files, base HEAD, expiry and
 where applicable the verified build; the launcher verifies and revokes it.
-Use `tools/device-tests/agentctl delegation-check CHILD-TASK implementer 60 read README.md`
-with the actual task, specialist and allowed files before delegating. WITHIN_PARENT
-is an advisory subset check: it does not create a child grant or enforce a child
-expiry. Native children inherit the actual parent scope initially. After a
+A native child inherits the prepared parent task grant. A separate
+`delegation-check` is optional planning when an explicit scope comparison is
+needed, not a prerequisite for a read-only or already-scoped delegation. Its
+file arguments are requested write targets and must be in the actual parent
+grant, even in `read` mode; `read` describes device authority, not file-read
+permission. Never copy example paths into a task grant. WITHIN_PARENT is advisory:
+it creates no child grant and enforces no child expiry. After a
 uniquely identified direct leaf child is created, the lead may optionally use
-`tools/device-tests/agentctl child-scope bind CHILD-UUID 120 README.md` to
+`tools/device-tests/agentctl child-scope bind CHILD-UUID 120` to
 restrict subsequent tool calls to a parent-capped write list and deadline, then
 `tools/device-tests/agentctl child-scope revoke CHILD-UUID` when it finishes or is no longer needed.
-Omit files for read-only; bound children cannot run commands or delegate. The
+This example is read-only; add only actual parent-granted write files if needed.
+Bound children cannot run commands or delegate. The
 binding is not retroactive and cannot stop calls already in flight; it has local
 simulated-hook evidence only. For a task requiring restriction from its very
 first action, a separately prepared narrow task grant can limit parent files and
@@ -186,8 +205,8 @@ proves that an external action did or did not happen.
 
 ## Learning and bounded improvement
 
-At task start, use `tools/device-tests/agentctl learn recent` to inspect recent
-local observations. For a focused research stream, use `learn recent agents`
+When a task benefits from prior observations, use `tools/device-tests/agentctl learn recent`.
+For a focused research stream, use `learn recent agents`
 or `learn recent game`; these show at most 50 matching entries from the last
 64 KiB, so older results may not appear. At completion record a concise result with
 `tools/device-tests/agentctl learn record TASK-ID agents PASS evidence/path short_note`.
