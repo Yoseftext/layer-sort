@@ -114,10 +114,18 @@ test("a real prepared policy authorizes the task, closes after delivery and reje
   assert.equal(p.status, 0, p.stderr);
   const pin = JSON.parse(p.stdout).snapshot;
   assert.doesNotThrow(() => verifySnapshot(pin));
-  const event = JSON.stringify({ toolCall: { name: "edit_file", args: { Path: path.join(f.root, "base") } }, workspacePaths: [f.root] });
+  const session = fs.mkdtempSync(path.join(f.base, "session-"));
+  const setup = spawnSync(process.execPath, [path.join(sourceDir, "runtime-config.mjs"), "session", pin, f.root, session],
+    { encoding: "utf8", timeout: 30000, env: { ...process.env, LS_PROJECT_ROOT: f.project } });
+  assert.equal(setup.status, 0, setup.stderr);
+  const actor = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const event = JSON.stringify({ conversationId: actor, stepIdx: 1,
+    transcriptPath: path.join(process.env.HOME, ".gemini/antigravity-cli/brain", actor, ".system_generated/logs/transcript_full.jsonl"),
+    toolCall: { id: "call_1", name: "edit_file", args: { Path: path.join(f.root, "base") } }, workspacePaths: [f.root] });
   const hook = () => spawnSync("bash", ["-c", WORKSPACE_HOOK_COMMAND], {
     encoding: "utf8", input: event, timeout: 10000,
-    env: { ...process.env, LS_PROJECT_ROOT: f.project, LS_POLICY_SNAPSHOT: pin }
+    env: { ...process.env, LS_PROJECT_ROOT: f.project, LS_POLICY_SNAPSHOT: pin,
+      LS_AGENT_ADMISSION_DIR: path.join(session, "admission") }
   });
   assert.equal(JSON.parse(hook().stdout).decision, "allow");
   const r = f.run('require("fs").writeFileSync("base","changed")', f.launcher);
