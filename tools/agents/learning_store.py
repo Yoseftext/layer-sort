@@ -88,12 +88,30 @@ def evidence_digest(root, reference):
 def evidence_status(root, task):
     if not isinstance(task, str) or not ID.fullmatch(task):
         raise ValueError('invalid task ID')
-    items = [item for item in recent(root, full_window=True) if isinstance(item, dict) and item.get('task') == task]
-    if not items:
-        raise ValueError('task not found in recent learning window')
-    if len(items) != 1:
-        raise ValueError('ambiguous task ID in recent learning window')
-    item = items[0]
+    # Search the entire locked history: a bounded recent window can hide an
+    # older duplicate and falsely correlate a claim with the wrong evidence.
+    fd = _open_store(root)
+    item = None
+    try:
+        fcntl.flock(fd, fcntl.LOCK_SH)
+        with os.fdopen(fd, 'rb', closefd=False) as store:
+            while True:
+                line = store.readline(65537)
+                if not line:
+                    break
+                if len(line) > 65536 or not line.endswith(b'\n'):
+                    raise ValueError('invalid learning entry')
+                candidate = json.loads(line)
+                if not isinstance(candidate, dict):
+                    raise ValueError('invalid learning entry')
+                if candidate.get('task') == task:
+                    if item is not None:
+                        raise ValueError('ambiguous task ID in learning history')
+                    item = candidate
+    finally:
+        os.close(fd)
+    if item is None:
+        raise ValueError('task not found in learning history')
     baseline = item.get('evidence_sha256')
     if not isinstance(baseline, str) or not re.fullmatch(r'[0-9a-f]{64}', baseline):
         integrity = 'NO_BASELINE'

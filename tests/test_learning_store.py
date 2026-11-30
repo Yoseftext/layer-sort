@@ -112,6 +112,20 @@ class LearningStoreTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'ambiguous'):
                 learning.evidence_status(root, 'TASK-DUPLICATE')
 
+    def test_evidence_lookup_checks_complete_history_for_duplicates_and_old_tasks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'result.log').write_text('observed')
+            learning.record(root, 'TASK-OLD', 'game', 'PASS', 'result.log', 'claim')
+            learning.record(root, 'TASK-DUPLICATE', 'game', 'PASS', 'result.log', 'claim')
+            for number in range(400):
+                learning.record(root, f'FILLER-{number:03}', 'agents', 'UNKNOWN', 'none', 'claim')
+            self.assertGreater((root / '.runtime/agent-evidence/learning.jsonl').stat().st_size, 65536)
+            self.assertEqual(learning.evidence_status(root, 'TASK-OLD')['verification'], 'UNVERIFIED_CLAIM')
+            learning.record(root, 'TASK-DUPLICATE', 'agents', 'PASS', 'result.log', 'claim')
+            with self.assertRaisesRegex(ValueError, 'ambiguous'):
+                learning.evidence_status(root, 'TASK-DUPLICATE')
+
     def test_evidence_without_baseline_or_with_symlink_is_not_verified(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
