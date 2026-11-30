@@ -80,3 +80,9 @@ existing observation without probe evidence is re-scanned on the next guarded
 session; failed probes leave the prior observation in place, so status may be
 stale and must not be treated as a current successful scan. No help flag's
 behavior is tested, and no capability is accepted or activated automatically.
+
+The lead can prepare a stopped request from a checkpoint through the guarded entrypoint:
+`tools/device-tests/agentctl checkpoint reconcile --automatic --done TASK1 --retry TASK2 --blocked TASK3`
+(or use a named checkpoint instead of `--automatic`). Classify every recorded ID once.
+The result executes nothing and reports unverified decisions; inspect external effects
+and save the reconciliation output, including blocked tasks, before any rescheduling.

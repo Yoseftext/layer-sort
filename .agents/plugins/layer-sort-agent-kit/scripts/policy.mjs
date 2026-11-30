@@ -1038,14 +1038,19 @@ function evaluateRunCommand(payload, taskWriteAllowlists) {
     }
     // Bounded scheduling advice also saves a private advisory checkpoint.
     const scheduleAdvice = active === cwd && grant && commandArgs[0] === "schedule" &&
+      ((commandArgs.length === 3 && commandArgs[1] === "--request" && /^[A-Za-z0-9_-]{1,1400}$/.test(commandArgs[2])) || (
       commandArgs.length >= 2 && commandArgs.length <= 60 &&
       commandArgs.slice(1).join(" ").length <= 1400 &&
-      commandArgs.slice(1).every(token => /^[A-Za-z0-9_./-]{1,240}$/.test(token) && !token.startsWith("-"));
+      commandArgs.slice(1).every(token => /^[A-Za-z0-9_./-]{1,240}$/.test(token) && !token.startsWith("-"))));
     // Preserve only bounded scheduler context; checkpoint inspection never resumes work.
     const checkpoint = active === cwd && grant && commandArgs[0] === "checkpoint" &&
-      /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(commandArgs[2] || "") && (
+      (/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(commandArgs[2] || "") || (commandArgs[1] === "reconcile" && commandArgs[2] === "--automatic")) && (
         (commandArgs[1] === "automatic" && commandArgs[2] === "status" && commandArgs.length === 3) ||
         (commandArgs[1] === "inspect" && commandArgs.length === 3) ||
+        (commandArgs[1] === "reconcile" && commandArgs.length >= 4 && commandArgs.length <= 62 &&
+          ["--done", "--retry", "--blocked"].includes(commandArgs[3]) &&
+          commandArgs.slice(3).join(" ").length <= 1400 &&
+          commandArgs.slice(3).every(token => ["--done", "--retry", "--blocked"].includes(token) || /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(token))) ||
         (commandArgs[1] === "save" && commandArgs.length >= 4 && commandArgs.length <= 62 &&
           commandArgs.slice(3).join(" ").length <= 1400 &&
           commandArgs.slice(3).every(token => /^[A-Za-z0-9_./-]{1,240}$/.test(token) && !token.startsWith("-"))));

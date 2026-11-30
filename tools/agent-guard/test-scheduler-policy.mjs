@@ -20,3 +20,18 @@ test('an active task may save and inspect a bounded checkpoint without granting 
   assert.equal(evaluate(ev(base+' inspect check-1'),{}).decision,'deny');
   assert.equal(evaluate(ev(base+' automatic status'),{}).decision,'deny');
 });
+test('task grant permits only bounded checkpoint reconciliation arguments',()=>{
+  const base='tools/device-tests/agentctl checkpoint reconcile ';
+  for (const args of ['--automatic --retry main --blocked failed','check-1 --done old --retry main'])
+    assert.equal(evaluate(ev(base+args),registry).decision,'allow');
+  for (const args of ['automatic --automatic --retry main','automatic --retry main;id','automatic --request payload','../escape --retry main'])
+    assert.equal(evaluate(ev(base+args),registry).decision,'deny');
+  assert.equal(evaluate(ev(base+'--automatic --retry main'),{}).decision,'deny');
+});
+
+test('grant permits a bounded encoded schedule request',()=>{
+  const base='tools/device-tests/agentctl schedule --request ';
+  assert.equal(evaluate(ev(base+'eyJzdG9wIjp0cnVlfQ'),registry).decision,'allow');
+  for (const bad of ['abc;id','abc=','x'.repeat(1401)])
+    assert.equal(evaluate(ev(base+bad),registry).decision,'deny');
+});

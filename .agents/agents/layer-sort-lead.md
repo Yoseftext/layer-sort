@@ -172,12 +172,12 @@ Do not repeat a task with uncertain effects. See `tools/agents/SCHEDULING.md`.
 
 After investigating actual task and side-effect state, a named checkpoint can be
 converted to a paused scheduler request using
-`python3 tools/agents/task_checkpoint.py reconcile CHECK-1 --done FINISHED-ID --retry RETRY-ID`.
+`tools/device-tests/agentctl checkpoint reconcile CHECK-1 --done FINISHED-ID --retry RETRY-ID`.
 Every captured task, including previously completed IDs, needs exactly one
 explicit disposition: use --done only for verified successful completion, --retry
 only after confirming retry is safe, and --blocked for failed or cancelled tasks.
 Blocked tasks are omitted from the request, so their dependencies stay unsatisfied;
-completed-only records lack task details and cannot be retried. Use --automatic
+completed-only records lack task details and cannot be retried. Use `--automatic`
 instead of CHECK-1 to reconcile the latest automatic checkpoint. The command requires matching HEAD and a clean worktree, produces no
 execution, and treats the operator's decisions as unverified claims. The returned
 request has `stop: true`; review it and independently verify side effects before

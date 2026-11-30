@@ -11,7 +11,7 @@ Layer Sort device QA (scoped commands):
   classic-plan TUBES  (e.g. 0111_100_0, bottom-to-top, x means empty)
   capacity status | capacity set 1..16
   capabilities status
-  checkpoint automatic status | checkpoint inspect ID | checkpoint save ID active|pending ID P1|P2|P3|P4 yes|no MINUTES [...]
+  checkpoint automatic status | inspect ID | save ID ... | reconcile ID|--automatic --done|--retry|--blocked TASK-ID [...]
   child-scope bind CHILD-ID SECONDS [PARENT-FILES...] | child-scope revoke CHILD-ID
   delegation-check TASK-ID AGENT SECONDS read|play [PARENT-FILES...]
   learn recent [agents|game|device|tooling] | learn record TASK-ID agents|game|device|tooling PASS|FAIL|UNKNOWN EVIDENCE NOTE | learn evidence TASK-ID
@@ -49,6 +49,9 @@ fi
 # Scheduling uses local telemetry and a caller-supplied inventory; it does not launch jobs.
 if [[ "${1:-}" == schedule && "$#" -ge 2 ]]; then
   shift
+  if [[ "$#" -eq 2 && "$1" == --request ]]; then
+    exec /usr/bin/python3 -I "$ROOT/tools/agents/schedule_tasks.py" "$@"
+  fi
   exec /usr/bin/python3 -I "$ROOT/tools/agents/schedule_tasks.py" --tokens "$@"
 fi
 # Preserve scheduler context without automatically starting or replaying work.
@@ -60,6 +63,9 @@ if [[ "${1:-}" == checkpoint && "$#" -ge 3 ]]; then
   fi
   if [[ "$action" == inspect && "$#" -eq 0 ]]; then
     exec /usr/bin/python3 -I "$ROOT/tools/agents/task_checkpoint.py" inspect "$checkpoint_id"
+  fi
+  if [[ "$action" == reconcile && "$#" -ge 1 ]]; then
+    exec /usr/bin/python3 -I "$ROOT/tools/agents/task_checkpoint.py" reconcile "$checkpoint_id" "$@"
   fi
   if [[ "$action" == save && "$#" -ge 1 ]]; then
     exec /usr/bin/python3 -I "$ROOT/tools/agents/task_checkpoint.py" save "$checkpoint_id" --tokens "$@"

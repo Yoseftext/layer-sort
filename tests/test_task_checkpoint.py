@@ -125,6 +125,32 @@ class CheckpointTest(unittest.TestCase):
         self.assertEqual(result['execution'], 'NONE')
         self.assertEqual(result['verification'], 'UNVERIFIED_CLAIMS')
 
+    def test_agentctl_reconciles_automatic_checkpoint_without_execution(self):
+        source = Path(__file__).resolve().parents[1]
+        for name in ('tools/device-tests/agentctl', 'tools/agents/task_checkpoint.py', 'tools/agents/schedule_tasks.py'):
+            target = self.root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source / name, target)
+        (self.root / '.gitignore').write_text('.runtime/\n__pycache__/\n')
+        subprocess.run(['git', 'init', '-q', str(self.root)], check=True)
+        subprocess.run(['git', '-C', str(self.root), 'add', '.'], check=True)
+        subprocess.run(['git', '-C', str(self.root), '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+                        'commit', '-q', '-m', 'base'], check=True)
+        wrapper = str(self.root / 'tools/device-tests/agentctl')
+        subprocess.run(['bash', wrapper, 'schedule', 'active', 'main', 'P1', 'no', '30'],
+                       capture_output=True, text=True, check=True)
+        result = subprocess.run(['bash', wrapper, 'checkpoint', 'reconcile', '--automatic', '--retry', 'main'],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        data = json.loads(result.stdout)
+        self.assertEqual(data['status'], 'PAUSED_RECONCILIATION')
+        self.assertTrue(data['inventory']['stop'])
+        self.assertEqual(data['execution'], 'NONE')
+        decision = subprocess.run(['bash', wrapper, 'schedule', '--request', data['request']],
+                                  capture_output=True, text=True)
+        self.assertEqual(decision.returncode, 0, decision.stdout + decision.stderr)
+        self.assertEqual(json.loads(decision.stdout)['admitted'], [])
+
     def test_pending_tasks_may_have_changed_after_capture(self):
         inv = inventory()
         inv['active'] = []
