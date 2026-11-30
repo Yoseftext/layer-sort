@@ -15,7 +15,7 @@ Layer Sort device QA (scoped commands):
   child-scope bind CHILD-ID SECONDS [PARENT-FILES...] | child-scope revoke CHILD-ID
   delegation-check TASK-ID AGENT SECONDS read|play [PARENT-FILES...]
   learn recent [agents|game|device|tooling] | learn record TASK-ID agents|game|device|tooling PASS|FAIL|UNKNOWN EVIDENCE NOTE | learn evidence TASK-ID
-  schedule active|pending ID P1|P2|P3|P4 yes|no MINUTES [...]
+  schedule --request TOKEN | active|pending ID P1|P2|P3|P4 yes|no MINUTES [...]
   screenshot | logcat
   fetch-build --run-id RUN --commit SHA
   game-open | game-capture | game-finish
