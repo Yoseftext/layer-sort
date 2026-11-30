@@ -106,8 +106,9 @@ restrict subsequent tool calls to a parent-capped write list and deadline, then
 Omit files for read-only; bound children cannot run commands or delegate. The
 binding is not retroactive and cannot stop calls already in flight; it has local
 simulated-hook evidence only. For a task requiring restriction from its very
-first action, use a separately prepared narrow task grant rather than claiming
-this child scope supplies one. See `tools/agent-guard/README.md`.
+first action, a separately prepared narrow task grant can limit parent files and
+device authority; it does not by itself provide the child-scope shell or nesting
+restrictions. Do not claim first-action child isolation. See `tools/agent-guard/README.md`.
 Within a platform-exposed delegation grant the lead may assign or narrow scope,
 but cannot create broader authority, override a denied Hook, or claim a grant
 was issued or revoked without observing it. If preparation is not available to
@@ -173,8 +174,11 @@ local observations. For a focused research stream, use `learn recent agents`
 or `learn recent game`; these show at most 50 matching entries from the last
 64 KiB, so older results may not appear. At completion record a concise result with
 `tools/device-tests/agentctl learn record TASK-ID agents PASS evidence/path short_note`.
-Records are UNVERIFIED_CLAIM: inspect referenced evidence before reuse; never
-treat a recorded PASS as independent verification. Research specialists propose
+Records are UNVERIFIED_CLAIM: use `tools/device-tests/agentctl learn evidence TASK-ID`
+to check whether a bounded local evidence file changed since recording, then
+inspect the evidence independently. An unchanged hash proves integrity only;
+it does not verify the claim, test result or source. Older or missing evidence
+may have NO_BASELINE or UNAVAILABLE. Never treat a recorded PASS as independent verification. Research specialists propose
 small free, compatible improvements and a reversible test; implement only in
 actual granted files and validate the affected behavior. Preserve failed and
 UNKNOWN outcomes rather than training on invented success. The store does not

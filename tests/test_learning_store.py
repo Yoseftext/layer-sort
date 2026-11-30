@@ -63,6 +63,42 @@ class LearningStoreTests(unittest.TestCase):
             self.assertEqual([item['task'] for item in json.loads(result.stdout)], ['GAME-ONE'])
             bad = subprocess.run(cmd + ['recent', 'invalid'], capture_output=True, text=True)
             self.assertNotEqual(bad.returncode, 0)
+            (root / 'result.log').write_text('evidence')
+            subprocess.run(cmd + ['record', 'GAME-EVIDENCE', 'game', 'PASS', 'result.log', 'checked'],
+                           check=True, capture_output=True, text=True)
+            checked = subprocess.run(cmd + ['evidence', 'GAME-EVIDENCE'], check=True, capture_output=True, text=True)
+            self.assertEqual(json.loads(checked.stdout)['integrity'], 'UNCHANGED')
+            self.assertEqual(json.loads(checked.stdout)['verification'], 'UNVERIFIED_CLAIM')
+
+    def test_evidence_integrity_detects_changed_and_missing_files_without_verifying_claim(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            evidence = root / 'result.log'
+            evidence.write_text('observed output')
+            learning.record(root, 'TASK-ONE', 'agents', 'PASS', 'result.log', 'checked')
+            result = learning.evidence_status(root, 'TASK-ONE')
+            self.assertEqual(result['integrity'], 'UNCHANGED')
+            self.assertEqual(result['verification'], 'UNVERIFIED_CLAIM')
+            evidence.write_text('changed output')
+            self.assertEqual(learning.evidence_status(root, 'TASK-ONE')['integrity'], 'CHANGED')
+            evidence.unlink()
+            self.assertEqual(learning.evidence_status(root, 'TASK-ONE')['integrity'], 'UNAVAILABLE')
+
+    def test_evidence_without_baseline_or_with_symlink_is_not_verified(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            learning.record(root, 'TASK-ONE', 'game', 'PASS', 'missing.log', 'claim')
+            (root / 'missing.log').write_text('created later')
+            self.assertEqual(learning.evidence_status(root, 'TASK-ONE')['integrity'], 'NO_BASELINE')
+            (root / 'alias.log').symlink_to(root / 'missing.log')
+            learning.record(root, 'TASK-TWO', 'game', 'PASS', 'alias.log', 'claim')
+            self.assertEqual(learning.evidence_status(root, 'TASK-TWO')['integrity'], 'NO_BASELINE')
+            with self.assertRaises(ValueError):
+                learning.evidence_status(root, 'TASK-UNKNOWN')
+            with (root / 'large.log').open('wb') as handle:
+                handle.truncate(8 * 1024 * 1024 + 1)
+            learning.record(root, 'TASK-LARGE', 'game', 'PASS', 'large.log', 'claim')
+            self.assertEqual(learning.evidence_status(root, 'TASK-LARGE')['integrity'], 'NO_BASELINE')
 
     def test_rejects_bad_values_and_symlinked_directory(self):
         with tempfile.TemporaryDirectory() as directory:

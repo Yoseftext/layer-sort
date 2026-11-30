@@ -3,6 +3,7 @@
 import argparse
 import datetime
 import fcntl
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -38,6 +39,69 @@ def _open_store(root):
         os.close(current)
 
 
+
+def evidence_digest(root, reference):
+    """Hash a bounded in-project regular file; never follow symlinks or expose contents."""
+    if not isinstance(reference, str) or not EVIDENCE.fullmatch(reference) or reference.startswith('/'):
+        return None
+    components = reference.split('/')
+    if any(x in ('', '.', '..') or re.fullmatch(r'(?i)(?:\.git|\.ssh|\.env(?:\..*)?|secrets?|credentials?)', x) or
+           re.search(r'(?i)\.(?:pem|key|keystore|jks)$', x) for x in components):
+        return None
+    directory = None
+    fd = None
+    try:
+        flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+        directory = os.open(root, flags)
+        for component in components[:-1]:
+            child = os.open(component, flags, dir_fd=directory)
+            os.close(directory)
+            directory = child
+        fd = os.open(components[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+        before = os.fstat(fd)
+        if not stat.S_ISREG(before.st_mode) or before.st_size > 8 * 1024 * 1024:
+            return None
+        digest = hashlib.sha256()
+        read_bytes = 0
+        while True:
+            chunk = os.read(fd, 65536)
+            if not chunk:
+                break
+            read_bytes += len(chunk)
+            if read_bytes > 8 * 1024 * 1024:
+                return None
+            digest.update(chunk)
+        after = os.fstat(fd)
+        if (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (
+                after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns):
+            return None
+        return digest.hexdigest()
+    except OSError:
+        return None
+    finally:
+        if fd is not None:
+            os.close(fd)
+        if directory is not None:
+            os.close(directory)
+
+
+def evidence_status(root, task):
+    if not isinstance(task, str) or not ID.fullmatch(task):
+        raise ValueError('invalid task ID')
+    items = [item for item in recent(root) if isinstance(item, dict) and item.get('task') == task]
+    if not items:
+        raise ValueError('task not found in recent learning window')
+    item = items[-1]
+    baseline = item.get('evidence_sha256')
+    if not isinstance(baseline, str) or not re.fullmatch(r'[0-9a-f]{64}', baseline):
+        integrity = 'NO_BASELINE'
+    else:
+        current = evidence_digest(root, item.get('evidence_ref'))
+        integrity = 'UNAVAILABLE' if current is None else ('UNCHANGED' if current == baseline else 'CHANGED')
+    return {'task': task, 'evidence_ref': item.get('evidence_ref'), 'integrity': integrity,
+            'verification': 'UNVERIFIED_CLAIM', 'note': 'Integrity only; independently review the evidence and claim.'}
+
+
 def record(root, task, category, status, evidence, note):
     if not ID.fullmatch(task) or category not in CATEGORIES or status not in ('PASS','FAIL','UNKNOWN'):
         raise ValueError('invalid task, category or status')
@@ -45,6 +109,7 @@ def record(root, task, category, status, evidence, note):
         raise ValueError('invalid evidence or note')
     item = {'task': task, 'category': category, 'status': status, 'evidence_ref': evidence,
             'note': note, 'verification': 'UNVERIFIED_CLAIM',
+            'evidence_sha256': evidence_digest(root, evidence),
             'timestamp': datetime.datetime.now(datetime.timezone.utc).isoformat()}
     data = (json.dumps(item, separators=(',', ':')) + '\n').encode()
     fd = _open_store(root)
@@ -84,12 +149,19 @@ def main():
     sub = parser.add_subparsers(dest='action', required=True)
     get = sub.add_parser('recent')
     get.add_argument('category', nargs='?', choices=CATEGORIES)
+    check = sub.add_parser('evidence')
+    check.add_argument('task')
     put = sub.add_parser('record')
     for name in ('task', 'category', 'status', 'evidence', 'note'):
         put.add_argument(name)
     args = parser.parse_args()
     try:
-        result = recent(ROOT, args.category) if args.action == 'recent' else record(ROOT, args.task, args.category, args.status, args.evidence, args.note)
+        if args.action == 'recent':
+            result = recent(ROOT, args.category)
+        elif args.action == 'evidence':
+            result = evidence_status(ROOT, args.task)
+        else:
+            result = record(ROOT, args.task, args.category, args.status, args.evidence, args.note)
         print(json.dumps(result, separators=(',', ':')))
     except (OSError, ValueError, json.JSONDecodeError) as error:
         print(json.dumps({'status':'FAIL','error':str(error)}))

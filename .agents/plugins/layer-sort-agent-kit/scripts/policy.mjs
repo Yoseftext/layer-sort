@@ -1052,6 +1052,7 @@ function evaluateRunCommand(payload, taskWriteAllowlists) {
     const learning = active === cwd && grant && commandArgs[0] === "learn" && (
       (commandArgs[1] === "recent" && (commandArgs.length === 2 ||
        (commandArgs.length === 3 && ["agents", "game", "device", "tooling"].includes(commandArgs[2])))) ||
+      (commandArgs.length === 3 && commandArgs[1] === "evidence" && /^[A-Z][A-Z0-9-]{2,63}$/.test(commandArgs[2])) ||
       (commandArgs.length === 7 && commandArgs[1] === "record" &&
        /^[A-Z][A-Z0-9-]{2,63}$/.test(commandArgs[2]) &&
        ["agents", "game", "device", "tooling"].includes(commandArgs[3]) &&
