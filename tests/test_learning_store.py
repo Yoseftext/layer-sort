@@ -68,6 +68,7 @@ class LearningStoreTests(unittest.TestCase):
                            check=True, capture_output=True, text=True)
             checked = subprocess.run(cmd + ['evidence', 'GAME-EVIDENCE'], check=True, capture_output=True, text=True)
             self.assertEqual(json.loads(checked.stdout)['integrity'], 'UNCHANGED')
+            self.assertEqual(json.loads(checked.stdout)['observation_note'], 'checked')
             self.assertEqual(json.loads(checked.stdout)['verification'], 'UNVERIFIED_CLAIM')
 
     def test_evidence_integrity_detects_changed_and_missing_files_without_verifying_claim(self):
@@ -81,6 +82,7 @@ class LearningStoreTests(unittest.TestCase):
             self.assertEqual(result['verification'], 'UNVERIFIED_CLAIM')
             self.assertEqual(result['category'], 'agents')
             self.assertEqual(result['claimed_status'], 'PASS')
+            self.assertEqual(result['observation_note'], 'checked')
             self.assertTrue(result['recorded_at'])
             evidence.write_text('changed output')
             self.assertEqual(learning.evidence_status(root, 'TASK-ONE')['integrity'], 'CHANGED')

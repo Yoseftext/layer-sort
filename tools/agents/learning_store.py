@@ -102,6 +102,7 @@ def evidence_status(root, task):
         integrity = 'UNAVAILABLE' if current is None else ('UNCHANGED' if current == baseline else 'CHANGED')
     return {'task': task, 'category': item.get('category'), 'claimed_status': item.get('status'),
             'recorded_at': item.get('timestamp'), 'evidence_ref': item.get('evidence_ref'), 'integrity': integrity,
+            'observation_note': item.get('note'),
             'verification': 'UNVERIFIED_CLAIM', 'note': 'Local baseline match only; independently review the evidence and claim.'}
 
 

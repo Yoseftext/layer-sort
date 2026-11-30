@@ -32,8 +32,13 @@ def reconcile(previous, fingerprint, version, help_text):
     old = set((previous or {}).get('flags', []) + (previous or {}).get('commands', []))
     new = set(flags + commands)
     pending = previous if previous and previous.get('state') == 'PENDING_REVIEW' else {}
-    added = (new - old) | set(pending.get('added', [])) if previous else set()
-    removed = (old - new) | set(pending.get('removed', [])) if previous else set()
+    # Reconstruct the last observed baseline, not a union of historical changes.
+    # A later release may undo an addition or restore a removed capability.
+    pending_added = set(pending.get('added', []))
+    pending_removed = set(pending.get('removed', []))
+    baseline = (old - (pending_added - pending_removed)) | (pending_removed - pending_added)
+    added = new - baseline if previous else set()
+    removed = baseline - new if previous else set()
     return {'schema':1,'fingerprint':fingerprint,'version':version.strip()[:120],
             'flags':flags,'commands':commands,'state':'PENDING_REVIEW' if previous else 'BASELINE',
             'added':sorted(added),'removed':sorted(removed),

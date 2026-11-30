@@ -15,6 +15,7 @@ skills:
   - skills/security-review
   - skills/visual-qa
   - skills/engineering-quality
+  - skills/bounded-research
 tools:
   - view_file
   - run_command
@@ -151,7 +152,8 @@ covers diagnosed breakages. Each specialist can use only the tools actually
 exposed and the inherited task grant and Hook; protected agent definitions need
 an operator. Give each stream a bounded question and evidence budget; research
 can run in parallel when supported. Prefer existing free tools. Record evidence,
-license/cost, compatibility, measured result and rollback for new candidates.
+license/cost, compatibility, measured result and rollback for new candidates. Follow the existing bounded-research skill for the
+review, decision, reuse and distribution handoff in both research streams.
 
 ## Recovery checkpoint
 

@@ -35,6 +35,25 @@ class CapabilityHistoryTests(unittest.TestCase):
   self.assertEqual(second['state'],'PENDING_REVIEW')
 
 
+class CapabilityReversalTests(unittest.TestCase):
+ def test_reverted_changes_are_not_stale_candidates(self):
+  baseline=watch.reconcile(None,'a'*64,'1.0','  --alpha  A\n  --old  O\n')
+  first=watch.reconcile(baseline,'b'*64,'1.1','  --alpha  A\n  --beta  B\n')
+  result=watch.reconcile(first,'c'*64,'1.2','  --alpha  A\n  --old  O\n  --gamma  G\n')
+  self.assertEqual(result['added'],['--gamma'])
+  self.assertEqual(result['removed'],[])
+  self.assertEqual(result['state'],'PENDING_REVIEW')
+  self.assertFalse(result['verified'])
+ def test_version_change_without_help_delta_still_requires_review(self):
+  baseline=watch.reconcile(None,'a'*64,'1.0','  --alpha  A\n')
+  first=watch.reconcile(baseline,'b'*64,'1.1','  --alpha  A\n  --beta  B\n')
+  result=watch.reconcile(first,'c'*64,'1.2','  --alpha  A\n')
+  self.assertEqual(result['added'],[])
+  self.assertEqual(result['removed'],[])
+  self.assertEqual(result['state'],'PENDING_REVIEW')
+  self.assertFalse(result['verified'])
+
+
 class CapabilityEvidenceTests(unittest.TestCase):
  def test_scan_records_narrow_probe_evidence_and_refreshes_legacy_state(self):
   import hashlib, json, os, tempfile
