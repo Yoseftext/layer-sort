@@ -21,6 +21,19 @@ class ReconcileTest(unittest.TestCase):
             self.assertEqual(inv, {'active':[], 'pending':[task], 'completed':['old'], 'stop':True})
             self.assertEqual(c.scheduler.schedule(inv, None)['deferred']['task'], 'stop')
 
+    def test_failed_or_cancelled_predecessor_does_not_release_dependent(self):
+        with tempfile.TemporaryDirectory() as root, patch.object(c, 'git_head', return_value='a'*40), patch.object(c, 'worktree_state', return_value='CLEAN'):
+            first = {'id':'first', 'priority':'P2', 'phone_mutation':False, 'writes':[], 'depends_on':[], 'minutes':10}
+            second = {'id':'second', 'priority':'P2', 'phone_mutation':False, 'writes':[], 'depends_on':['first'], 'minutes':10}
+            inv = {'active':[first], 'pending':[second], 'completed':[], 'stop':False}
+            c.save_latest(Path(root), inv)
+            result = c.reconcile(Path(root), None, done=[], retry=['second'], blocked=['first'])
+            self.assertEqual(result['blocked'], ['first'])
+            fresh = c.scheduler.decode_request(result['request'])
+            fresh['stop'] = False
+            self.assertEqual(c.scheduler.schedule(fresh, {'recommendation': {'parallel_tasks_including_main': 4, 'unknowns': []}})['deferred']['second'], 'dependency')
+            self.assertEqual(result['execution'], 'NONE')
+
     def test_requires_exact_disposition_and_clean_matching_head(self):
         with tempfile.TemporaryDirectory() as root, patch.object(c, 'git_head', return_value='a'*40), patch.object(c, 'worktree_state', return_value='CLEAN'):
             task = {'id':'task', 'priority':'P2', 'phone_mutation':False, 'writes':[], 'depends_on':[], 'minutes':10}
