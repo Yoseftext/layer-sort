@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Save scheduler context for manual recovery; never start or replay work."""
 import argparse
+import base64
 import datetime
 import fcntl
 import importlib.util
@@ -172,6 +173,29 @@ def _inspect(root, filename, name):
             'next_step': 'Inspect task state and side effects; prepare a fresh task only after reconciliation.'}
 
 
+def reconcile(root, name, done, retry):
+    """Build a stopped scheduler request from explicit, unverified operator decisions."""
+    report = inspect(root, name)
+    if not report['head_matches'] or report['worktree_state'] != 'CLEAN':
+        raise ValueError('reconciliation requires matching HEAD and a clean worktree')
+    inv = report['inventory']
+    tasks = inv['active'] + inv['pending']
+    known = {t['id'] for t in tasks} | set(inv['completed'])
+    if (len(done) != len(set(done)) or len(retry) != len(set(retry)) or
+            set(done) & set(retry) or set(done) | set(retry) != known or
+            not set(retry) <= {t['id'] for t in tasks}):
+        raise ValueError('classify each recorded task exactly once; completed-only records cannot be retried')
+    fresh = {'active': [], 'pending': [t for t in tasks if t['id'] in retry],
+             'completed': list(done), 'stop': True}
+    scheduler.validate(fresh)
+    request = base64.urlsafe_b64encode(json.dumps(fresh, separators=(',', ':')).encode()).decode().rstrip('=')
+    if len(request) > 1400:
+        raise ValueError('reconciled request exceeds scheduler limit')
+    return {'status': 'PAUSED_RECONCILIATION', 'request': request, 'inventory': fresh,
+            'execution': 'NONE', 'verification': 'UNVERIFIED_OPERATOR_CLAIMS',
+            'next_step': 'Review the request and independently verify side effects before explicitly removing stop.'}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='action', required=True)
@@ -183,6 +207,10 @@ def main():
     get = sub.add_parser('inspect')
     get.add_argument('id')
     sub.add_parser('automatic')
+    rec = sub.add_parser('reconcile')
+    rec.add_argument('id')
+    rec.add_argument('--done', nargs='*', default=[])
+    rec.add_argument('--retry', nargs='*', default=[])
     args = parser.parse_args()
     try:
         if args.action == 'save':
@@ -190,6 +218,8 @@ def main():
             result = save(ROOT, args.id, inv)
         elif args.action == 'inspect':
             result = inspect(ROOT, args.id)
+        elif args.action == 'reconcile':
+            result = reconcile(ROOT, args.id, args.done, args.retry)
         else:
             result = inspect_automatic(ROOT)
         print(json.dumps(result, sort_keys=True))

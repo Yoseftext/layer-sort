@@ -169,6 +169,18 @@ appropriate. Ignored files, other worktrees and external effects remain unknown.
 inventories are unverified claims and never automatically replay or grant work.
 Do not repeat a task with uncertain effects. See `tools/agents/SCHEDULING.md`.
 
+
+After investigating actual task and side-effect state, a named checkpoint can be
+converted to a paused scheduler request using
+`python3 tools/agents/task_checkpoint.py reconcile CHECK-1 --done FINISHED-ID --retry RETRY-ID`.
+Every captured task, including previously completed IDs, needs exactly one
+explicit disposition. Completed-only records lack task details and cannot be
+retried. The command requires matching HEAD and a clean worktree, produces no
+execution, and treats the operator's decisions as unverified claims. The returned
+request has `stop: true`; review it and independently verify side effects before
+preparing an unstopped scheduler request. Neither matching HEAD nor a clean tree
+proves that an external action did or did not happen.
+
 ## Learning and bounded improvement
 
 At task start, use `tools/device-tests/agentctl learn recent` to inspect recent
