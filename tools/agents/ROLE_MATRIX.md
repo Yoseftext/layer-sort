@@ -1,0 +1,35 @@
+# Agent roles and operational readiness
+
+The declarations below are an inventory, not proof of native runtime access. All
+13 inherit the user-selected model, declare file reading and messaging and can
+request native delegation to their named child types; hooks, active task grants,
+capacity and platform approvals remain authoritative. Read-only roles cannot
+change files or execute commands; reviewers must receive raw evidence. The
+operator creates the task grant; unbound descendants inherit it, not independent
+first-action grants. A phone run requires its separate existing device grant.
+Skill names below omit the `.agents/skills/` prefix.
+
+| Role | Scope | Skills | Declared technical tools |
+| --- | --- | --- | --- |
+| layer-sort-lead | Planning, permissions coordination, resources, final decisions | layer-sort-context, godot-gdscript, android-godot-qa, dependency-compatibility, security-review, visual-qa, engineering-quality, bounded-research | commands; no direct file write |
+| implementer | Game implementation and tests | layer-sort-context, godot-gdscript, engineering-quality, security-review | file edits, commands |
+| creative-director | Game concepts and experience | layer-sort-context, creative-direction, visual-qa | file edits, commands |
+| level-engineer | Levels, difficulty and validation | layer-sort-context, level-engineering, godot-gdscript | file edits, commands |
+| device-qa | Device testing and evidence | layer-sort-context, android-godot-qa | scoped commands, device grant; no direct file write |
+| game-research | Game research and trials | layer-sort-context, bounded-research, dependency-compatibility | file edits, commands |
+| agent-platform | Agent platform research and tools | layer-sort-context, agent-platform, dependency-compatibility, security-review | file edits, commands within grant |
+| compatibility-repair | Compatibility diagnostics and approved fixes | layer-sort-context, dependency-compatibility, engineering-quality | file edits, commands within grant |
+| dependency-auditor | Independent dependency assessment | bounded-research, dependency-compatibility, security-review | read-only; experiments require evidence from an authorized executor |
+| engineering-auditor | Engineering assessment | layer-sort-context, engineering-quality, security-review | read-only |
+| repo-auditor | Repository and documentation assessment | layer-sort-context, engineering-quality | read-only |
+| reviewer | Independent review | layer-sort-context, security-review, android-godot-qa, engineering-quality | read-only |
+| visual-auditor | Visual verification | layer-sort-context, visual-qa | read-only |
+
+Tool declarations do not bypass scope rules. Device QA commands are limited by
+`agentctl` and a device grant. The implementer requires exact file grants; Git
+mutations remain operator-controlled. Platform and compatibility policy or agent
+definition changes use the existing operator path. Documentation responsibilities
+are shared; no independent documentation-writing role has been demonstrated.
+The lead declares eight skills; declaration alone does not establish that all are
+loaded or read for every request. These rows do not certify a live run for every
+role or full research, recovery, phone or self-improvement cycles.

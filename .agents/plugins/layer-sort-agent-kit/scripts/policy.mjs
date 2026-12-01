@@ -1158,9 +1158,9 @@ function reconcileReaps(state) {
   let changed=false;
   for (const reservation of state.reservations) {
     const close=reservation.closing;
-    if (!close?.post || reservation.reaped || reservation.parent !== state.owner ||
-        state.reservations.some(other => other !== reservation && other.parent === close.child)) continue;
-    const records=nativeTranscript(reservation.transcriptPath,state.owner);
+    if (!close?.post || reservation.reaped ||
+        state.reservations.some(other => other !== reservation && !other.reaped && other.parent === close.child)) continue;
+    const records=nativeTranscript(reservation.transcriptPath,reservation.parent);
     if (!records || resolveInvocation(records,reservation.step) !== close.child ||
         !verifyKill(records,close.step,[close.child])) continue;
     reservation.reaped=true; state.used--; changed=true;
@@ -1168,7 +1168,7 @@ function reconcileReaps(state) {
   return changed;
 }
 
-// Only a matched native kill can recycle a direct leaf reservation.
+// Only a matched native kill can recycle a direct child leaf reservation.
 export function admissionControl(dir, snapshot, grant, action, value, actor) {
   let lock = null, locked = false, stateFd = null;
   try {
@@ -1228,15 +1228,15 @@ export function admissionControl(dir, snapshot, grant, action, value, actor) {
         throw Error("Duplicate native invocation reservation");
       state.reservations.push(reservation); changed=true;
     } else if (action === "preKill") {
-      if (actor !== state.owner || !nativeEvent(value,actor) || !Array.isArray(value.targetIds) || value.targetIds.length!==1 || !nativeId(value.targetIds[0]))
+      if (!nativeEvent(value,actor) || !Array.isArray(value.targetIds) || value.targetIds.length!==1 || !nativeId(value.targetIds[0]))
         throw Error("Kill cannot be tracked safely");
       const records=nativeTranscript(value.transcriptPath,actor), target=value.targetIds[0];
       if (!records || !Array.isArray(state.reservations)) throw Error("Invocation evidence unavailable");
       const found=state.reservations.filter(r=>!r.reaped && !r.closing && r.parent===actor && r.transcriptPath===value.transcriptPath && resolveInvocation(records,r.step)===target);
-      if (found.length!==1 || state.reservations.some(r=>r.parent===target)) throw Error("Target is not a uniquely identified direct leaf");
+      if (found.length!==1 || state.reservations.some(r=>!r.reaped && r.parent===target)) throw Error("Target is not a uniquely identified direct leaf");
       found[0].closing={child:target,step:value.stepIdx,toolId:value.toolCall.id,post:false}; changed=true;
     } else if (action === "postKill") {
-      if (actor !== state.owner || !nativeEvent(value,actor) || (value.error !== undefined && value.error !== null && value.error !== "") ||
+      if (!nativeEvent(value,actor) || (value.error !== undefined && value.error !== null && value.error !== "") ||
           !Array.isArray(value.targetIds) || value.targetIds.length!==1 || !nativeId(value.targetIds[0]) || !Array.isArray(state.reservations))
         throw Error("Kill completion cannot be tracked safely");
       const found=state.reservations.filter(r=>r.parent===actor && !r.reaped && r.closing && !r.closing.post && r.closing.child===value.targetIds[0] &&

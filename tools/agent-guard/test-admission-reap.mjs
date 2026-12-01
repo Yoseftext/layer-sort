@@ -232,3 +232,44 @@ test('write scope is restricted to the six reviewed specialist types',()=>{
   }finally{f.release();}
  }
 });
+
+test('nested verified leaf kill releases its reservation, then its parent can be reaped and capacity reused',()=>{
+ const f=setup(), grandchild='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+ try {
+  f.write(records()); assert.equal(invoke(f).decision,'allow');
+  const log=path.join(f.home,'.gemini/antigravity-cli/brain',child,'.system_generated/logs/transcript_full.jsonl');
+  fs.mkdirSync(path.dirname(log),{recursive:true,mode:0o700});
+  const nested=records().map(x=>JSON.parse(JSON.stringify(x).replaceAll(child,grandchild)));
+  fs.writeFileSync(log,nested.map(x=>JSON.stringify(x)).join('\n')+'\n',{mode:0o600});
+  const ev=(i,id)=>({conversationId:child,stepIdx:i,toolCall:{id},transcriptPath:log});
+  assert.equal(f.call('admit',ev(3,'call_21'),child).decision,'allow');
+  assert.equal(closing(f).decision,'deny');
+  assert.equal(f.call('preKill',{...ev(7,'call_22'),targetIds:[grandchild]},child).decision,'allow');
+  assert.equal(f.call('status').used,2);
+  assert.equal(f.call('postKill',{...ev(7,'call_22'),targetIds:[grandchild],error:''},child).decision,'allow');
+  assert.equal(f.call('status').used,1);
+  assert.equal(closing(f).decision,'allow'); assert.equal(post(f).decision,'allow');
+  assert.equal(f.call('status').used,0);
+  assert.equal(f.call('admit',f.event(9,'call_14')).decision,'allow');
+ } finally { f.release(); }
+});
+
+test('a reaped nested leaf slot may be reused while parent remains active',()=>{
+ const f=setup(), grandchild='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+ try {
+  f.write(records()); assert.equal(invoke(f).decision,'allow');
+  const log=path.join(f.home,'.gemini/antigravity-cli/brain',child,'.system_generated/logs/transcript_full.jsonl');
+  fs.mkdirSync(path.dirname(log),{recursive:true,mode:0o700});
+  const nested=records().map(x=>JSON.parse(JSON.stringify(x).replaceAll(child,grandchild)));
+  fs.writeFileSync(log,nested.map(x=>JSON.stringify(x)).join('\n')+'\n',{mode:0o600});
+  const ev=(i,id)=>({conversationId:child,stepIdx:i,toolCall:{id},transcriptPath:log});
+  assert.equal(f.call('admit',ev(3,'call_21'),child).decision,'allow');
+  assert.equal(f.call('preKill',{...ev(7,'call_22'),targetIds:[grandchild]},child).decision,'allow');
+  assert.equal(f.call('postKill',{...ev(7,'call_22'),targetIds:[grandchild],error:'failure'},child).decision,'deny');
+  assert.equal(f.call('status').used,2);
+  assert.equal(f.call('postKill',{...ev(7,'call_22'),targetIds:[grandchild],error:''},child).decision,'allow');
+  assert.equal(f.call('status').used,1);
+  assert.equal(f.call('admit',ev(9,'call_23'),child).decision,'allow');
+  assert.equal(f.call('status').used,2); assert.equal(closing(f).decision,'deny');
+ } finally { f.release(); }
+});
