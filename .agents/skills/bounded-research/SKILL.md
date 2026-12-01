@@ -6,7 +6,11 @@ description: Evaluate a specific game or agent capability with traceable evidenc
 # Bounded research
 
 Start with the question, affected task, expected benefit, budget and stopping
-condition. Check the current project and native tools first. Compare the
+condition. When an independent subtask already has enough context, an allowed
+delegate and available capacity, delegate it before broad discovery and work
+on the complementary part in parallel. Delegate only when useful; use the
+task-specific files and stop once the question is answered. Check the current
+project and native tools first. Compare the
 existing approach with relevant free/local alternatives, including adaptation
 or a small custom solution. Prefer official sources and primary research;
 record version, date, license, cost, ARM64/Android/PRoot or Godot fit where
