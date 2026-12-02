@@ -24,6 +24,17 @@ install or enable tools, or grant permissions merely because research suggests
 them. Follow the active task grant and `dependency-compatibility` for any
 candidate dependency. Do not let optional research block the main task.
 
+## Bound discovery before execution
+
+State one answerable question, one measurable acceptance condition and the
+smallest evidence set before discovery. If the supplied evidence answers the
+question, stop reading and compare the alternatives. Do not widen into CI,
+repository inventories or unrelated implementation details without explaining
+the specific unanswered dependency to the parent. After a denied command,
+use its stated supported form once or report the barrier; do not explore
+around the denial. A proposal must say whether it was tried, rejected or left
+unverified, rather than extending research indefinitely.
+
 ## Reuse and close the research loop
 
 Use the existing learning store and task ledger, not a new database. Before
