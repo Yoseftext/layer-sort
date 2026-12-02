@@ -20,6 +20,7 @@ scheduler = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(scheduler)
 NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,63}\Z')
 HEAD = re.compile(r'[0-9a-f]{40}\Z')
+TIMESTAMP = re.compile(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)\Z')
 MAX_BYTES = 65536
 
 
@@ -135,6 +136,20 @@ def save_latest(root, inventory):
         os.close(directory)
 
 
+def _validate_captured_at(value):
+    """Require an ISO-8601 UTC/offset timestamp matching checkpoint writer output."""
+    if not isinstance(value, str) or len(value) > 64 or not TIMESTAMP.fullmatch(value):
+        raise ValueError('invalid checkpoint captured_at')
+    normalized = value[:-1] + '+00:00' if value.endswith('Z') else value
+    try:
+        parsed = datetime.datetime.fromisoformat(normalized)
+    except ValueError as error:
+        raise ValueError('invalid checkpoint captured_at') from error
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError('invalid checkpoint captured_at')
+    return parsed
+
+
 def inspect(root, name):
     return _inspect(root, _name(name), name)
 
@@ -157,9 +172,9 @@ def _inspect(root, filename, name):
         data = json.loads(handle.read(MAX_BYTES + 1), object_pairs_hook=scheduler.unique_object)
     if (not isinstance(data, dict) or set(data) != {'version', 'head', 'inventory', 'captured_at'} or
             type(data['version']) is not int or data['version'] != 1 or
-            not isinstance(data['head'], str) or not HEAD.fullmatch(data['head']) or
-            not isinstance(data['captured_at'], str) or len(data['captured_at']) > 64):
+            not isinstance(data['head'], str) or not HEAD.fullmatch(data['head'])):
         raise ValueError('invalid checkpoint')
+    _validate_captured_at(data['captured_at'])
     scheduler.validate(data['inventory'])
     unresolved = [task['id'] for task in data['inventory']['active']]
     pending = [task['id'] for task in data['inventory']['pending']]

@@ -160,6 +160,56 @@ class CheckpointTest(unittest.TestCase):
         self.assertEqual(plan['pending_state_uncertain'], ['WORK-2'])
         self.assertEqual(plan['execution'], 'NONE')
 
+    def test_invalid_captured_at_is_rejected_with_structured_fail(self):
+        inv = {'active': [], 'pending': [], 'completed': [], 'stop': True}
+        checkpoint.save(self.root, 'valid-control', inv)
+        with patch.object(checkpoint, 'worktree_state', return_value='CLEAN'):
+            control_report = checkpoint.inspect(self.root, 'valid-control')
+            self.assertEqual(control_report['status'], 'MANUAL_REVIEW')
+        target = self.root / '.runtime/agent-evidence/checkpoints/valid-control.json'
+        payload = json.loads(target.read_text())
+        for timestamp in ('2026-12-02T18:42:19Z', '2026-12-02T18:42:19+05:30'):
+            target.write_text(json.dumps({**payload, 'captured_at': timestamp}))
+            self.assertEqual(checkpoint.inspect(self.root, 'valid-control')['captured_at'], timestamp)
+        for bad_value in ('not-a-date', '', '2026-12-02', '2026-12-02T18:42:19',
+                          '2026-13-02T18:42:19+00:00', '2026-12-02T18:42:19+00:60',
+                          '2026-12-02T18:42:19+24:00', 123):
+            tampered = dict(payload)
+            tampered['captured_at'] = bad_value
+            bad_file = self.root / '.runtime/agent-evidence/checkpoints/bad-time.json'
+            bad_file.write_text(json.dumps(tampered))
+            os.chmod(bad_file, 0o600)
+            with self.assertRaisesRegex(ValueError, 'captured_at'):
+                checkpoint.inspect(self.root, 'bad-time')
+
+    def test_agentctl_inspect_rejects_invalid_captured_at(self):
+        source = Path(__file__).resolve().parents[1]
+        for name in ('tools/device-tests/agentctl', 'tools/agents/task_checkpoint.py', 'tools/agents/schedule_tasks.py'):
+            target = self.root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source / name, target)
+        subprocess.run(['git', 'init', '-q', str(self.root)], check=True)
+        subprocess.run(['git', '-C', str(self.root), '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+                        'commit', '-q', '--allow-empty', '-m', 'base'], check=True)
+        wrapper = str(self.root / 'tools/device-tests/agentctl')
+        subprocess.run(['bash', wrapper, 'checkpoint', 'save', 'CONTROL-1',
+                        'active', 'main', 'P1', 'no', '30'], capture_output=True, text=True, check=True)
+        control = subprocess.run(['bash', wrapper, 'checkpoint', 'inspect', 'CONTROL-1'],
+                                 capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(control.stdout)['status'], 'RECONCILIATION_REQUIRED')
+        ckpt_dir = self.root / '.runtime/agent-evidence/checkpoints'
+        payload = json.loads((ckpt_dir / 'CONTROL-1.json').read_text())
+        payload['captured_at'] = 'not-a-date'
+        bad_ckpt = ckpt_dir / 'BAD-TIME.json'
+        bad_ckpt.write_text(json.dumps(payload))
+        os.chmod(bad_ckpt, 0o600)
+        failed = subprocess.run(['bash', wrapper, 'checkpoint', 'inspect', 'BAD-TIME'],
+                                capture_output=True, text=True)
+        self.assertEqual(failed.returncode, 1)
+        data = json.loads(failed.stdout)
+        self.assertEqual(data['status'], 'FAIL')
+        self.assertIn('captured_at', data['error'])
+
 
 if __name__ == '__main__':
     unittest.main()
