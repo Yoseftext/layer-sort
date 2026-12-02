@@ -52,6 +52,11 @@ what the current decision needs:
 | Check available capacity before dispatch or after a verified close | `tools/device-tests/agentctl capacity status` |
 | Obtain raw output for an independent read-only review | Authorized executor returns the exact command, exit status, and a scoped evidence reference |
 
+In `agentctl capacity status`, `capacity` includes the lead and `used`
+counts child reservations only. `used=0` establishes no held child
+reservation; `remaining=0` means there is no slot to dispatch. Verify the
+status after each standalone native kill before reusing the slot.
+
 Use a single shell command per native call. The project hook decides whether
 the command is permitted. When the needed test has no approved route in the
 role and grant, give a command-capable authorized executor or operator the
@@ -59,3 +64,25 @@ exact test, affected paths, expected result, and reason for the handoff.
 Keep the verification pending until the raw result arrives. Tool discovery
 after a denial should answer a specific scope question. Directory sweeps and
 alternate interpreter invocations do not establish authorization.
+
+
+## G5 development routes
+
+Start with the row that answers the assignment. The game starts at
+`scenes/navigation/root.tscn` in the Godot project; campaign content lives in
+`content/levels`. Consult the active G5 scope in AGENTS.md before changing it.
+
+| Role | Starting points and verification |
+| --- | --- |
+| implementer | Start at `scripts/application/game_session.gd` and the affected `scripts/domain/` rule, or the matching scene and UI script. Use the existing headless test for the affected rule or scene. |
+| level-engineer | Read `scripts/application/level_loader.gd`, the affected level JSON, and `tests/campaign/solutions.json`. For Circuit, use `tools/content/circuit_solver.gd` and `tests/g5/puzzle_validator_test.gd`. For Classic, use the supported scope in `tools/content/verify_campaign.py`. |
+| creative-director and visual-auditor | Review the affected `scenes/` and `scripts/presentation/` assets or an authorized capture. Use the local Circuit visual fixture when relevant; visual behavior still needs actual visual evidence. |
+| game-research | Use a bounded question about an affected level, rule or tool. Reuse prior Classic and Circuit proofs within their respective coverage and inspect only new evidence that can change the decision. |
+| reviewer and engineering-auditor | Compare the affected files with the raw headless-test output and evidence from the executor. Record separately what was reviewed and what was executed. |
+| device-qa | Android export and install readiness starts at `export_presets.cfg`, `.github/workflows/android-build-g3b.yml` and the existing `tools/device-tests/agentctl` entry point. Device operations require the separate approved device scope. |
+
+An authorized command-capable role can run
+`godot --headless --path . --script res://tests/g5/puzzle_validator_test.gd`
+with the local Godot project class cache available. Report solver `UNKNOWN`
+when a budget expires, and hand off unsupported verification under the
+operational command routes above.

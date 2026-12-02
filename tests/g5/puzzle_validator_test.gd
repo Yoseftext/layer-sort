@@ -12,6 +12,45 @@ func check(value: bool, label: String) -> void:
 		push_error("PUZZLE_VALIDATOR_FAIL " + label)
 
 
+func _verify_circuit_replay(initial: GameState, moves: Array, label: String) -> void:
+	var sensor_tube: int = int(initial.circuit.get("sensor_tube", -1))
+	var gate_tube: int = int(initial.circuit.get("gate_tube", -1))
+	var target_colour: int = int(initial.circuit.get("target_colour", -1))
+	check(not initial.circuit_open, label + " starts closed " + initial.level_id)
+
+	var replay_state: GameState = initial
+	var replay_valid: bool = true
+	var gate_untouched_while_closed: bool = true
+	var opened_on_sensor_match: bool = false
+	var stayed_open: bool = true
+	for move: Variant in moves:
+		if not move is Array or move.size() != 2:
+			replay_valid = false
+			break
+		var source: int = int(move[0])
+		var destination: int = int(move[1])
+		if not replay_state.circuit_open and (source == gate_tube or destination == gate_tube):
+			gate_untouched_while_closed = false
+		var transition: Dictionary = MoveRules.pour(replay_state, source, destination)
+		if not bool(transition.get("ok", false)):
+			replay_valid = false
+			break
+		var next_state: GameState = transition.get("state") as GameState
+		if next_state == null:
+			replay_valid = false
+			break
+		if replay_state.circuit_open:
+			if not next_state.circuit_open:
+				stayed_open = false
+		elif next_state.circuit_open:
+			opened_on_sensor_match = next_state.tubes[sensor_tube].top() == target_colour
+		replay_state = next_state
+	check(replay_valid, label + " moves are legal " + initial.level_id)
+	check(gate_untouched_while_closed, label + " respects closed gate " + initial.level_id)
+	check(opened_on_sensor_match and stayed_open, label + " opens gate on sensor match " + initial.level_id)
+	check(replay_valid and WinRules.is_won(replay_state), label + " reaches win " + initial.level_id)
+
+
 func _initialize() -> void:
 	var solver_results: Dictionary = {}
 	var fixed_solutions: Dictionary = {}
@@ -35,24 +74,22 @@ func _initialize() -> void:
 		check(state != null and not state.circuit.is_empty(), "Circuit definition exists " + str(level_id))
 		if state == null:
 			continue
+		var gate_tube: int = int(state.circuit.get("gate_tube", -1))
+		var empty_tube: int = -1
+		for tube_index: int in range(state.tubes.size()):
+			if state.tubes[tube_index].layers.is_empty():
+				empty_tube = tube_index
+				break
+		check(
+			empty_tube != -1 and MoveRules.validate(state, gate_tube, empty_tube) == "GATE_CLOSED",
+			"initial gate pour blocked " + state.level_id
+		)
+
 		var proof: Dictionary = fixed_solutions.get(state.level_id, {})
 		var fixed_moves: Array = proof.get("solution", [])
 		var expected_moves: int = int(proof.get("moves", -1))
 		check(expected_moves > 0 and fixed_moves.size() == expected_moves, "fixed solution length " + state.level_id)
-
-		var replay_state: GameState = state
-		var replay_valid: bool = true
-		for move: Variant in fixed_moves:
-			if not move is Array or move.size() != 2:
-				replay_valid = false
-				break
-			var transition: Dictionary = MoveRules.pour(replay_state, int(move[0]), int(move[1]))
-			if not bool(transition.get("ok", false)):
-				replay_valid = false
-				break
-			replay_state = transition.get("state") as GameState
-		check(replay_valid, "fixed solution moves are legal " + state.level_id)
-		check(replay_valid and WinRules.is_won(replay_state), "fixed solution reaches win " + state.level_id)
+		_verify_circuit_replay(state, fixed_moves, "fixed solution")
 
 		var result: Dictionary = CircuitSolver.solve(state, 300000, 5000)
 		solver_results[state.level_id] = result
@@ -61,6 +98,13 @@ func _initialize() -> void:
 			int(result.get("minimum_moves", -1)) == expected_moves,
 			"solver minimum matches fixed solution " + state.level_id
 		)
+		var solver_moves_var: Variant = result.get("solution", [])
+		check(
+			solver_moves_var is Array and (solver_moves_var as Array).size() == expected_moves,
+			"solver witness length matches minimum " + state.level_id
+		)
+		if solver_moves_var is Array:
+			_verify_circuit_replay(state, solver_moves_var as Array, "solver witness")
 		if level_id == 15:
 			timeout_state = state
 		elif level_id == 19:
