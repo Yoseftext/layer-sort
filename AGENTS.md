@@ -10,9 +10,25 @@ Android puzzle game (colored layers in glass tubes). Godot 4 **Standard** + **ty
 5. Never resolve conflicts silently. Record the discrepancy, controlling ADR and affected specifications. If authority is ambiguous or an operating constraint prevents a proposed action, stop that action and request an explicit owner decision; update the relevant records before execution.
 6. `docs/archive/` and dated gate records are historical evidence, not current authorization. The GPLv3 reference game is never opened or copied.
 
+## Task handoff (efficiency rule; changes no decision)
+
+For routine agent work, use the current brief as the starting point. Give the
+worker the outcome, relevant paths or evidence IDs, the applicable tool and
+scope, and what finishes the task. Add priorities or dependencies only if they
+affect the next decision. Choose direct work for small checks and delegate useful
+independent work when the grant and capacity permit. The worker owns diagnosis
+and implementation.
+
+Start a relevant check or delegate as soon as the supplied evidence is enough.
+Read the authority or technique needed for a specific unresolved decision.
+For local agent-tool commands and the path after a denial, see
+`tools/agents/ROLE_MATRIX.md#operational-command-routes`. Use raw outputs once,
+cite the exact evidence, and stop or hand off a blocker when the decision can
+be made. Keep required independent review and reserve time for its findings.
+
 ## Reading order (efficiency rule; changes no decision)
 - G0/G1: read `docs/current/00-START-HERE.md` and `docs/current/03-PRODUCTION.md` (sections 2, 3, 6, 7). Open other files only when a gate needs them.
-- G1.5 (agents/QA/tooling): read `docs/current/04-AGENT-OPERATIONS.md`; use `docs/current/05-QA-TEST-CATALOG.md` for test IDs and report fields; Shizuku only per `docs/current/06-SHIZUKU-TERMUX.md`.
+- G1.5 (agents/QA/tooling): consult the relevant clauses of `docs/current/04-AGENT-OPERATIONS.md` for operations or QA authority; use `docs/current/05-QA-TEST-CATALOG.md` for test IDs and report fields; Shizuku only per `docs/current/06-SHIZUKU-TERMUX.md`.
 - Later gates: read the sections the gate names (UX → `01-UX-ART.md`, engineering/risk/Firebase → `02-ENGINEERING.md`).
 
 ## Current scope

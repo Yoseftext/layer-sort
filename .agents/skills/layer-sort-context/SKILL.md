@@ -1,6 +1,6 @@
 ---
 name: layer-sort-context
-description: Load Layer Sort's controlling documents, current owner-authorized scope, Git safety rules, and project architecture before any repository task.
+description: Resolve Layer Sort authority, scope, and Git rules from the task brief and the relevant controlling material.
 ---
 
 # Layer Sort Context
@@ -8,9 +8,10 @@ description: Load Layer Sort's controlling documents, current owner-authorized s
 Use the task's supplied, current project context first. Apply repository-root
 `AGENTS.md` and the controlling decisions below. Read `docs/current/00-START-HERE.md`,
 the relevant sections of the project documents, and applicable ADRs when needed
-to resolve the current task; follow AGENTS.md reading order, including
-`docs/current/04-AGENT-OPERATIONS.md` for G1.5 agent work. Reuse current
-verified context and do not reload unrelated guidance. Check branch,
+to resolve an actual question. Follow the task handoff and reading order in
+`AGENTS.md`. When a brief lacks an executable verification route, consult the
+command routes in `tools/agents/ROLE_MATRIX.md`. Reuse current verified
+context, and load the relevant skill body for the task at hand. Check branch,
 HEAD or worktree when the task depends on their state, and check a PR only for
 PR work. Historical notes alone do not establish current state. Do not inspect
 phone or device status unless the task actually requires it.

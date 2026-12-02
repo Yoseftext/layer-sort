@@ -37,3 +37,25 @@ role or full research, recovery, phone or self-improvement cycles.
 `tools/device-tests/agentctl capabilities status` may be run within task grant by `agent-platform`, `compatibility-repair`, or `layer-sort-lead` to check Antigravity CLI version/help surface discovery (`state` such as `BASELINE`, `added`/`removed`, and SHA-256 probe evidence) instead of repeating ad-hoc `--help`/`--version` probes; `device-qa`'s `agentctl` scope remains Android device QA. Read-only roles (such as `dependency-auditor` and `reviewer` in `probe_evidence.handoff`) cannot run it and must inspect the raw JSON output when handed off. This discovery output (`verified: false`; help/version exit 0 only) does not verify runtime feature behavior, task grants, hook enforcement, or authorization to enable listed commands, flags, plugins, or MCP servers.
 
 Native `send_message` with reactive wakeup may be used without polling `manage_subagents(Action='list')` for `layer-sort-lead` -> `idle` `agent-platform` continuation (reusing an existing `conversationId` across phases) and for `agent-platform` or `reviewer` -> `layer-sort-lead` delivery of findings, verdicts, and scoped follow-ups; invalid recipient IDs fail explicitly (`not found`). Keep independent review in a separate `reviewer` `conversationId` and pass raw evidence inline or via workspace-local logs (out-of-workspace `transcript.jsonl` paths are denied by pre-tool hooks). Terminate finished children individually with `manage_subagents(Action='kill', ...)` because `idle` state and `send_message` do not release slots and batch `kill` left `agentctl capacity status` reservations held (`used: 2`) in `VISION2-09-PLATFORM-RD`, whereas individual direct-leaf `kill` released slots in `VISION2-0607-REUSE`. By policy, `send_message` never bypasses task grants, hooks, or read-only boundaries; sibling-to-sibling `send_message`, cross-restart continuity, `active` or killed `conversationId` targets, and continuation on other roles remain unverified.
+
+## Operational command routes
+
+For a command-capable role under the active task grant, use the existing
+`tools/device-tests/agentctl` entry point from the exact worktree. Select only
+what the current decision needs:
+
+| Need | Existing route |
+| --- | --- |
+| Read named checkpoint and actual worktree state | `tools/device-tests/agentctl checkpoint inspect ID` |
+| Inspect the evidence reference and integrity of a known observation | `tools/device-tests/agentctl learn evidence TASK-ID` |
+| Find an observation when prior work matters and its ID is unknown | `tools/device-tests/agentctl learn recent CATEGORY` |
+| Check available capacity before dispatch or after a verified close | `tools/device-tests/agentctl capacity status` |
+| Obtain raw output for an independent read-only review | Authorized executor returns the exact command, exit status, and a scoped evidence reference |
+
+Use a single shell command per native call. The project hook decides whether
+the command is permitted. When the needed test has no approved route in the
+role and grant, give a command-capable authorized executor or operator the
+exact test, affected paths, expected result, and reason for the handoff.
+Keep the verification pending until the raw result arrives. Tool discovery
+after a denial should answer a specific scope question. Directory sweeps and
+alternate interpreter invocations do not establish authorization.

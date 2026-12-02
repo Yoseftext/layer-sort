@@ -27,20 +27,19 @@ candidate dependency. Do not let optional research block the main task.
 ## Bound discovery before execution
 
 State one answerable question, one measurable acceptance condition and the
-smallest evidence set before discovery. If the supplied evidence answers the
-question, stop reading and compare the alternatives. Do not widen into CI,
-repository inventories or unrelated implementation details without explaining
-the specific unanswered dependency to the parent. After a denied command,
-use its stated supported form once or report the barrier; do not explore
-around the denial. A proposal must say whether it was tried, rejected or left
-unverified, rather than extending research indefinitely.
+smallest evidence set. Use the supplied paths and evidence to start the
+experiment or compare the alternatives. Expand discovery only to resolve a
+specific missing fact that could change the decision. When a test command is
+unavailable, use the command route in `tools/agents/ROLE_MATRIX.md` or hand
+verification to an authorized executor. Return the result, its limits and what
+was tried or deferred as soon as the acceptance condition is settled.
 
 ## Reuse and close the research loop
 
-Use the existing learning store and task ledger, not a new database. Before
-starting, the lead checks `agentctl learn recent game` or `agentctl learn
-recent agents`, as appropriate. A matching prior observation is a lead to
-inspect, not a reason to trust its claim or rerun an unchanged experiment.
+Use the existing learning store and task ledger. If a prior observation could
+change the decision, use `agentctl learn evidence TASK-ID` for a known ID.
+Use a category lookup only when the ID is unknown and prior work matters.
+Check the relevant raw evidence before trusting the claim or repeating work.
 Assign a unique task ID and retain the actual test output in a project-local
 evidence file. The lead records the result using `agentctl learn record` and
 checks `agentctl learn evidence TASK-ID` before passing the finding to a
