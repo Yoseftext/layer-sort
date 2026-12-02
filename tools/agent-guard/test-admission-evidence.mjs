@@ -101,3 +101,16 @@ test("fails closed on malformed input and invalid step indices", () => {
   for (const index of [-1, 0, 3.1, "3", NaN]) assert.equal(resolveInvocation(invocation(), index), null);
   for (const index of [-1, 0, 7.1, "7", NaN]) assert.equal(verifyKill(killing(), index, [child]), false);
 });
+
+test('multi-tool kill without native correlation stays unverified even when first result looks successful', () => {
+  const r = killing();
+  r[0].tool_calls.push({name:'read_file',args:{Path:'/tmp/file'}},
+    {name:'run_command',args:{CommandLine:'git status --short'}},
+    {name:'run_command',args:{CommandLine:'git diff file'}});
+  r.push(result(8,'file contents'),result(9,'clean'),{...result(10,'denied'),status:'ERROR'});
+  assert.equal(verifyKill(r,7,[child]),false);
+  // An unrelated file read could contain the exact kill text. Content is not a correlation ID.
+  const swapped = clone(r); swapped[1].content='file contents'; swapped[2].content=killing()[1].content;
+  assert.equal(verifyKill(swapped,8,[child]),false);
+  assert.equal(verifyKill(killing(),7,[child]),true);
+});

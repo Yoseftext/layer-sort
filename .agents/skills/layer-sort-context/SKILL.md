@@ -34,3 +34,17 @@ At kit creation, root `README.md` still describes the older PR15 checkpoint, whi
 The current game-code authorization recorded in root `AGENTS.md` is the bounded G5-Final P2 HUD/board/Circuit presentation/original-audio slice. It does not authorize a merge, main modification, G6, production release, menu/map redesign, external assets, new dependencies, signing changes, or device-service changes.
 
 A request to configure this workspace agent kit does not authorize unrelated game-code or CI changes.
+
+## Native conversation lifecycle
+
+Reuse an existing idle specialist conversation with `send_message` for related
+phases within the current session; keep independent review in its own conversation.
+Send scoped evidence and results through native messages rather than polling.
+For verifiable capacity release, invoke `manage_subagents` with `Action: kill`
+and exactly one child ID as the ONLY tool call in that model step. Wait for its
+result, then call `agentctl capacity status` in a subsequent step before reusing
+the slot. Also launch `invoke_subagent` as a standalone tool call when its slot
+will need recycling. The current transcript format has no result-to-call IDs;
+multi-tool steps, ambiguous evidence and unknown descendants stay reserved.
+A zero-active list alone never establishes reservation release. This workflow
+neither grants new permissions nor resumes work across sessions or restarts.
