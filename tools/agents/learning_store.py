@@ -85,29 +85,34 @@ def evidence_digest(root, reference):
             os.close(directory)
 
 
+def _find_task(fd, task):
+    """Look up an ID while the caller holds the store lock."""
+    item = None
+    with os.fdopen(fd, 'rb', closefd=False) as store:
+        while True:
+            line = store.readline(65537)
+            if not line:
+                break
+            if len(line) > 65536 or not line.endswith(b'\n'):
+                raise ValueError('invalid learning entry')
+            candidate = json.loads(line)
+            if not isinstance(candidate, dict):
+                raise ValueError('invalid learning entry')
+            if candidate.get('task') == task:
+                if item is not None:
+                    raise ValueError('ambiguous task ID in learning history')
+                item = candidate
+    return item
+
+
 def evidence_status(root, task):
     if not isinstance(task, str) or not ID.fullmatch(task):
         raise ValueError('invalid task ID')
-    # Search the entire locked history: a bounded recent window can hide an
-    # older duplicate and falsely correlate a claim with the wrong evidence.
+    # Search the complete history so older duplicates cannot be hidden.
     fd = _open_store(root)
-    item = None
     try:
         fcntl.flock(fd, fcntl.LOCK_SH)
-        with os.fdopen(fd, 'rb', closefd=False) as store:
-            while True:
-                line = store.readline(65537)
-                if not line:
-                    break
-                if len(line) > 65536 or not line.endswith(b'\n'):
-                    raise ValueError('invalid learning entry')
-                candidate = json.loads(line)
-                if not isinstance(candidate, dict):
-                    raise ValueError('invalid learning entry')
-                if candidate.get('task') == task:
-                    if item is not None:
-                        raise ValueError('ambiguous task ID in learning history')
-                    item = candidate
+        item = _find_task(fd, task)
     finally:
         os.close(fd)
     if item is None:
@@ -137,6 +142,15 @@ def record(root, task, category, status, evidence, note):
     fd = _open_store(root)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX)
+        previous = _find_task(fd, task)
+        if previous is not None:
+            # Require a real matching baseline before treating a retry as the
+            # same observation. Older or missing evidence needs reconciliation.
+            if (item['evidence_sha256'] is not None and
+                    all(previous.get(key) == value for key, value in item.items()
+                        if key != 'timestamp')):
+                return previous
+            raise ValueError('conflicting learning record for task ID; inspect the original evidence')
         if os.write(fd, data) != len(data):
             raise OSError('partial learning write')
     finally:

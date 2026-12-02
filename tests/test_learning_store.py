@@ -11,6 +11,14 @@ spec = importlib.util.spec_from_file_location('learning', ROOT / 'tools/agents/l
 learning = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(learning)
 
+def append_legacy_duplicate(root, task, **changes):
+    store = root / '.runtime/agent-evidence/learning.jsonl'
+    items = [json.loads(line) for line in store.read_text().splitlines()]
+    item = next(item for item in items if item['task'] == task)
+    with store.open('a') as output:
+        output.write(json.dumps({**item, **changes}) + '\n')
+
+
 class LearningStoreTests(unittest.TestCase):
     def test_record_and_retrieve_claims_without_treating_them_as_proof(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -89,13 +97,28 @@ class LearningStoreTests(unittest.TestCase):
             evidence.unlink()
             self.assertEqual(learning.evidence_status(root, 'TASK-ONE')['integrity'], 'UNAVAILABLE')
 
+    def test_retry_after_lost_response_does_not_append_twice(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            proof = root / 'result.log'
+            proof.write_text('original evidence')
+            args = (root, 'TASK-RETRY', 'agents', 'PASS', 'result.log', 'checked')
+            first = learning.record(*args)
+            self.assertEqual(learning.record(*args), first)
+            self.assertEqual(learning.recent(root), [first])
+            self.assertEqual(learning.evidence_status(root, 'TASK-RETRY')['integrity'], 'UNCHANGED')
+            proof.write_text('different evidence')
+            with self.assertRaisesRegex(ValueError, 'conflict'):
+                learning.record(*args)
+            self.assertEqual(learning.recent(root), [first])
+
     def test_duplicate_task_id_cannot_correlate_to_wrong_observation(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / 'result.log').write_text('first')
             learning.record(root, 'TASK-ONE', 'game', 'PASS', 'result.log', 'first')
             (root / 'result.log').write_text('second')
-            learning.record(root, 'TASK-ONE', 'agents', 'PASS', 'result.log', 'second')
+            append_legacy_duplicate(root, 'TASK-ONE', category='agents', note='second')
             with self.assertRaisesRegex(ValueError, 'ambiguous'):
                 learning.evidence_status(root, 'TASK-ONE')
 
@@ -107,7 +130,7 @@ class LearningStoreTests(unittest.TestCase):
             for number in range(51):
                 learning.record(root, f'AGENT-{number:03}', 'agents', 'UNKNOWN', 'none', 'claim')
             (root / 'result.log').write_text('second')
-            learning.record(root, 'TASK-DUPLICATE', 'agents', 'PASS', 'result.log', 'second')
+            append_legacy_duplicate(root, 'TASK-DUPLICATE', category='agents', note='second')
             self.assertEqual(len(learning.recent(root, 'game')), 1)
             with self.assertRaisesRegex(ValueError, 'ambiguous'):
                 learning.evidence_status(root, 'TASK-DUPLICATE')
@@ -122,7 +145,7 @@ class LearningStoreTests(unittest.TestCase):
                 learning.record(root, f'FILLER-{number:03}', 'agents', 'UNKNOWN', 'none', 'claim')
             self.assertGreater((root / '.runtime/agent-evidence/learning.jsonl').stat().st_size, 65536)
             self.assertEqual(learning.evidence_status(root, 'TASK-OLD')['verification'], 'UNVERIFIED_CLAIM')
-            learning.record(root, 'TASK-DUPLICATE', 'agents', 'PASS', 'result.log', 'claim')
+            append_legacy_duplicate(root, 'TASK-DUPLICATE')
             with self.assertRaisesRegex(ValueError, 'ambiguous'):
                 learning.evidence_status(root, 'TASK-DUPLICATE')
 
