@@ -33,3 +33,5 @@ are shared; no independent documentation-writing role has been demonstrated.
 The lead declares eight skills; declaration alone does not establish that all are
 loaded or read for every request. These rows do not certify a live run for every
 role or full research, recovery, phone or self-improvement cycles.
+
+`tools/device-tests/agentctl capabilities status` may be run within task grant by `agent-platform`, `compatibility-repair`, or `layer-sort-lead` to check Antigravity CLI version/help surface discovery (`state` such as `BASELINE`, `added`/`removed`, and SHA-256 probe evidence) instead of repeating ad-hoc `--help`/`--version` probes; `device-qa`'s `agentctl` scope remains Android device QA. Read-only roles (such as `dependency-auditor` and `reviewer` in `probe_evidence.handoff`) cannot run it and must inspect the raw JSON output when handed off. This discovery output (`verified: false`; help/version exit 0 only) does not verify runtime feature behavior, task grants, hook enforcement, or authorization to enable listed commands, flags, plugins, or MCP servers.
