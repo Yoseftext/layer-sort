@@ -1,0 +1,80 @@
+name: Layer Sort Phase 1 game checks
+
+"on":
+  push:
+    branches: ["codex/game-phase-01-ci-20261208"]
+
+permissions:
+  contents: read
+
+jobs:
+  godot-phase1:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - name: Check out the published Phase 1 snapshot
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Download and verify pinned Godot
+        shell: bash
+        run: |
+          set -euo pipefail
+          v="$(sed -n 's/^godot_version=//p' ENGINE_VERSION.lock)"
+          asset="$(sed -n 's/^godot_linux_zip=//p' ENGINE_VERSION.lock)"
+          checksum="$(sed -n 's/^godot_linux_zip_sha512=//p' ENGINE_VERSION.lock)"
+          test -n "$v" && test -n "$asset" && test -n "$checksum"
+          curl --fail --silent --show-error --location --connect-timeout 20 --max-time 180 --retry 2 "https://github.com/godotengine/godot-builds/releases/download/$v/$asset" -o "$RUNNER_TEMP/godot.zip"
+          printf '%s  %s\n' "$checksum" "$RUNNER_TEMP/godot.zip" | sha512sum -c -
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          exe="$RUNNER_TEMP/godot/${asset%.zip}"
+          test -x "$exe"
+          "$exe" --version
+          echo "LS_CI_GODOT=$exe" >> "$GITHUB_ENV"
+      - name: Import game resources without using player data
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/game-import"/{data,config,cache}
+          XDG_DATA_HOME="$RUNNER_TEMP/game-import/data" XDG_CONFIG_HOME="$RUNNER_TEMP/game-import/config" XDG_CACHE_HOME="$RUNNER_TEMP/game-import/cache" timeout 180s "$LS_CI_GODOT" --headless --editor --path . --import > "$RUNNER_TEMP/game-import/log" 2>&1 || { cat "$RUNNER_TEMP/game-import/log"; exit 1; }
+          if grep -E '^(SCRIPT ERROR|ERROR:|Parse Error)' "$RUNNER_TEMP/game-import/log"; then exit 1; fi
+      - name: Run twelve Phase 1 and regression suites
+        shell: bash
+        run: |
+          set -euo pipefail
+          suites=(
+            tests/g2/classic_rules_test.gd
+            tests/g3b/progression_test.gd
+            tests/g3b/navigation_test.gd
+            tests/g3b/remediation_test.gd
+            tests/g3d/player_flow_test.gd
+            tests/g5/circuit_test.gd
+            tests/g5/puzzle_validator_test.gd
+            tests/campaign/campaign_test.gd
+            tests/g5/phase1_data_safety_test.gd
+            tests/g5/phase1_storage_test.gd
+            tests/g5/phase1_progression_test.gd
+            tests/g5/phase1_migration_test.gd
+          )
+          failed=0
+          for suite in "${suites[@]}"; do
+            name="${suite##*/}"; d="$RUNNER_TEMP/phase1/${name%.gd}"
+            mkdir -p "$d"/{data,config,cache}
+            rc=0
+            XDG_DATA_HOME="$d/data" XDG_CONFIG_HOME="$d/config" XDG_CACHE_HOME="$d/cache" timeout 80s "$LS_CI_GODOT" --headless --path . --script "$suite" > "$d/log" 2>&1 || rc=$?
+            pattern='^(SCRIPT ERROR|ERROR:|Parse Error)|(^|[ :])FAIL([ :]|$)'
+            grep -E "$pattern" "$d/log" > "$d/matches" || test "$?" = 1
+            case "$name" in
+              phase1_migration_test.gd|remediation_test.gd) sed '/^ERROR: G3B_SAVE_WRITE_FAILED$/d' "$d/matches" > "$d/unexpected" ;;
+              *) cp "$d/matches" "$d/unexpected" ;;
+            esac
+            if [ "$rc" -eq 0 ] && [ ! -s "$d/unexpected" ]; then
+              echo "PASS $suite"
+            else
+              echo "FAIL $suite (exit=$rc)"
+              tail -n 100 "$d/log"
+              failed=$((failed+1))
+            fi
+          done
+          echo "Suites: ${#suites[@]}, failures: $failed"
+          test "$failed" = 0

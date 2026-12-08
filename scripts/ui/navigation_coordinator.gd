@@ -20,6 +20,8 @@ var _save_failed: bool = false
 var _save_status: String = ""
 var _save_dialog: ConfirmationDialog
 var _active: Dictionary = {}
+var _intended_level_id: String = ""
+var _win_persisted: bool = true
 var _win_dimmer: ColorRect
 var _win_dialog: AcceptDialog
 var _win_pending: bool = false
@@ -41,23 +43,28 @@ func _ready() -> void:
 	ScreenWidgets.background(self)
 	_audio = GameAudio.new()
 	add_child(_audio)
-	var loaded: Dictionary = LevelCatalog.load_catalog()
-	if loaded.ok:
-		_catalog = loaded.catalog
-		_progression = Progression.new(_catalog)
+	if _catalog == null:
+		var loaded: Dictionary = LevelCatalog.load_catalog()
+		if loaded.ok:
+			_catalog = loaded.catalog
+		else:
+			push_error("G3_CATALOG_ERROR " + String(loaded.error))
+	if _catalog != null:
+		if _progression == null:
+			_progression = Progression.new(_catalog)
 		var saved: Dictionary = _saves.load_latest(_catalog)
 		if saved.ok:
 			_progression.load_records(saved.completed)
 			_save_sequence = saved.sequence
-			_active = saved.active
-			_save_status = String(saved.status)
+			_active = {}
+			_intended_level_id = _validated_intended_level(String(saved.get("intended_level_id", "")))
+			_save_failed = bool(saved.get("migration_failed", false))
+			_save_status = String(saved.get("migration_status", "")) if _save_failed else String(saved.status)
 			_save_blocked = bool(saved.get("write_blocked", false))
 		elif saved.status != "NO_SAVE":
 			_save_blocked = true
 			_save_status = String(saved.status)
 			push_error("G3B_SAVE_RECOVERY_FAILED")
-	else:
-		push_error("G3_CATALOG_ERROR " + String(loaded.error))
 	_surface = MarginContainer.new()
 	_surface.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_surface)
@@ -94,7 +101,7 @@ func show_map() -> void:
 	level_map.language = _settings.language
 	level_map.catalog = _catalog
 	level_map.progression = _progression
-	level_map.selected_level = String(_active.get("level_id", ""))
+	level_map.selected_level = String(_active.get("level_id", _intended_level_id))
 	_replace_screen(level_map)
 	level_map.level_requested.connect(func(level_id: String) -> void:
 		if _screen == level_map:
@@ -167,8 +174,10 @@ func open_level(level_id: String, restore: bool = false) -> bool:
 	game.rich_effects = _settings.rich_effects
 	game.audio = _audio
 	if restore and _active.get("level_id") == level_id:
+		_intended_level_id = level_id
 		game.restored_state = _active.duplicate(true)
 	else:
+		_intended_level_id = level_id
 		_active = _snapshot_data(loaded.state)
 		_persist()
 	_replace_screen(game)
@@ -191,9 +200,7 @@ func go_back() -> void:
 		_resume_deferred_win()
 		return
 	if _win_dialog != null and _win_dialog.visible:
-		_win_dialog.hide()
-		_win_action_taken = true
-		show_map()
+		_finish_win_action("map")
 		return
 	if _leave_dialog != null and is_instance_valid(_leave_dialog) and _leave_dialog.visible:
 		_leave_dialog.hide()
@@ -245,7 +252,7 @@ func _show(scene: PackedScene) -> void:
 		var target: Dictionary = _home_target()
 		var label_key: String = "home_choose_level" if target.mode == "map" else ("home_resume_level" if target.mode == "resume" else ("home_play_level" if target.mode == "play" else "play"))
 		(next as HomeScreen).primary_label = UiText.get_text(label_key, _settings.language) % String(target.id).trim_prefix("level_") if target.mode == "resume" or target.mode == "play" else UiText.get_text(label_key, _settings.language)
-		(next as HomeScreen).campaign_complete = _catalog != null and _progression.completed.size() == _catalog.available_level_ids.size()
+		(next as HomeScreen).campaign_complete = _progression != null and _progression.is_campaign_complete()
 		(next as HomeScreen).play_enabled = _catalog != null and not _save_blocked
 		(next as HomeScreen).continue_enabled = not _active.is_empty() and not _save_blocked
 		(next as HomeScreen).save_error = _save_blocked or _save_failed or _save_status == "RECOVERED"
@@ -292,24 +299,45 @@ func _snapshot_data(state: GameState) -> Dictionary:
 	var tubes: Array = []
 	for tube: TubeModel in state.tubes:
 		tubes.append(tube.layers.duplicate())
-	return {"level_id": state.level_id, "content_version": state.content_version, "move_count": state.move_count, "tubes": tubes}
+	var active: Dictionary = {"level_id": state.level_id, "content_version": state.content_version, "move_count": state.move_count, "tubes": tubes}
+	if not state.circuit.is_empty():
+		active["circuit_open"] = state.circuit_open
+	return active
+
+
+func _validated_intended_level(candidate: String) -> String:
+	if _catalog == null or _progression == null or candidate.is_empty():
+		return ""
+	if _catalog.path_for(candidate).is_empty() or not _progression.is_unlocked(candidate):
+		return ""
+	return candidate
 
 
 func _clear_active_attempt() -> void:
 	var previous: Dictionary = _active.duplicate(true)
+	var previous_intended: String = _intended_level_id
 	_active = {}
+	_intended_level_id = ""
 	if not _persist():
 		_active = previous
+		_intended_level_id = previous_intended
 
 
 func _persist() -> bool:
 	if _progression == null or _save_blocked:
+		_save_failed = true
+		if _save_status.is_empty():
+			_save_status = "SAVE_BLOCKED"
+		_show_save_warning()
 		return false
-	var result: Dictionary = _saves.write_result(_save_sequence + 1, _progression.completed, _active)
+	var intended: String = _validated_intended_level(String(_active.get("level_id", _intended_level_id)))
+	var payload_active: Dictionary = {} if intended.is_empty() else {"intended_level_id": intended}
+	var result: Dictionary = _saves.write_result(_save_sequence + 1, _progression.completed, payload_active, _catalog)
 	if result.ok:
-		_save_sequence += 1
+		_save_sequence = int(result.get("sequence", _save_sequence + 1))
 		_save_failed = false
 		_save_status = ""
+		_win_persisted = true
 		return true
 	_save_failed = true
 	_save_status = String(result.status)
@@ -341,9 +369,12 @@ func _show_save_warning() -> void:
 
 func _on_game_commit(state: GameState, won: bool) -> void:
 	_active = _snapshot_data(state)
+	_intended_level_id = state.level_id
 	if won:
 		_progression.record_win(state.level_id, state.move_count)
 		_active = {}
+		_intended_level_id = ""
+		_win_persisted = false
 	_persist()
 
 
@@ -375,7 +406,7 @@ func _show_win_dialog() -> void:
 	if game != null:
 		_win_action_taken = false
 		var snapshot: GameState = game.committed_snapshot()
-		var stars: int = int(_progression.completed[snapshot.level_id].stars)
+		var stars: int = int(_progression.completed.get(snapshot.level_id, {}).get("stars", 1))
 		var next_id: String = _next_level_id(snapshot.level_id)
 		(_win_dialog as WinDialog).present(_settings.language, snapshot.level_id, snapshot.move_count, _save_failed, _settings.reduce_motion, stars, next_id)
 		_audio.play("win")
@@ -405,6 +436,9 @@ func _home_target() -> Dictionary:
 			session.restore_committed(_active)
 			if not WinRules.is_won(session.snapshot()):
 				return {"mode": "resume", "id": String(_active.level_id)}
+	var intended: String = _validated_intended_level(_intended_level_id)
+	if not intended.is_empty():
+		return {"mode": "play", "id": intended}
 	for id: String in _catalog.available_level_ids:
 		if _progression.is_unlocked(id) and not _progression.completed.has(id):
 			return {"mode": "play", "id": id}
@@ -441,6 +475,13 @@ func _finish_win_action(action: String) -> void:
 	var game: ClassicGame = _screen as ClassicGame
 	if game == null or _win_action_taken or _state.route != NavigationState.Route.GAME:
 		return
+	if not _win_persisted or _save_failed:
+		# The retry warning is also modal; release the win window first.
+		if _win_dialog != null:
+			_win_dialog.hide()
+		if not _persist():
+			_win_pending = true
+			return
 	_win_action_taken = true
 	if _win_dialog != null:
 		_win_dialog.hide()

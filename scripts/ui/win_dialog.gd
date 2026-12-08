@@ -38,9 +38,13 @@ func present(language: String, level_id: String, moves: int, save_failed: bool, 
 	popup_centered(Vector2i(width, 820 if save_failed else 700))
 	if _celebration != null:
 		_celebration.kill()
-	_badge.modulate.a = 0.4
-	_celebration = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_celebration.tween_property(_badge, "modulate:a", 1.0, 0.1 if reduce_motion else 0.9)
+		_celebration = null
+	if reduce_motion:
+		_badge.modulate.a = 1.0
+	else:
+		_badge.modulate.a = 0.4
+		_celebration = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		_celebration.tween_property(_badge, "modulate:a", 1.0, 0.9)
 
 func _build_content() -> void:
 	_content = VBoxContainer.new()

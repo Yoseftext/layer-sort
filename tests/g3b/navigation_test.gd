@@ -83,10 +83,14 @@ func _run() -> void:
 	root.add_child(restarted)
 	await create_timer(0.65).timeout
 	home = restarted.current_screen() as HomeScreen
-	check(home.continue_enabled, "restarted app offers saved Continue")
+	check(not home.continue_enabled and restarted._home_target().id == "level_002", "cold Home offers the intended unlocked level as fresh play")
 	(home.find_child("PlayButton", true, false) as Button).pressed.emit()
-	check((restarted.current_screen() as ClassicGame).has_unsaved_move(), "Continue restores committed board")
+	var restarted_game: ClassicGame = restarted.current_screen() as ClassicGame
+	check(restarted_game != null and restarted_game.committed_snapshot().level_id == "level_002" and not restarted_game.has_unsaved_move() and restarted_game._session.history_size() == 0, "cold Play starts at zero moves and undo while retaining progress")
+	check((restarted.get("_progression") as Progression).is_completed("level_001"), "cold restart retains durable win")
+	await create_timer(0.6).timeout # Drain headless UI audio before tearing down its player.
 	restarted.queue_free()
+	await process_frame
 	print("G3B_NAV_TESTS status=%s checks=%d failures=%d" % ["PASS" if failures == 0 else "FAIL", checks, failures])
 	quit(0 if failures == 0 else 1)
 
