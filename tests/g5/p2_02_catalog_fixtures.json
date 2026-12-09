@@ -1,0 +1,512 @@
+{
+  "catalogs": {
+    "reorder": {
+      "schema_version": 1,
+      "entry_level_id": "level_002",
+      "available_level_ids": [
+        "level_002",
+        "level_001",
+        "level_003",
+        "level_004"
+      ]
+    },
+    "retire": {
+      "schema_version": 1,
+      "entry_level_id": "level_001",
+      "available_level_ids": [
+        "level_001",
+        "level_003",
+        "level_004"
+      ],
+      "retired_level_ids": [
+        "level_002"
+      ],
+      "prior_unlocks": {
+        "level_003": "level_002"
+      }
+    },
+    "insert": {
+      "schema_version": 1,
+      "entry_level_id": "level_001",
+      "available_level_ids": [
+        "level_001",
+        "level_001_b",
+        "level_002",
+        "level_003"
+      ],
+      "prior_unlocks": {
+        "level_002": [
+          "level_001"
+        ]
+      }
+    },
+    "replace_equivalent": {
+      "schema_version": 1,
+      "entry_level_id": "level_001",
+      "available_level_ids": [
+        "level_001",
+        "level_002_v2",
+        "level_003",
+        "level_004"
+      ],
+      "retired_level_ids": [
+        "level_000_old"
+      ],
+      "level_replacements": {
+        "level_002": "level_002_v2"
+      },
+      "prior_unlocks": {
+        "level_003": [
+          "level_000_old",
+          "level_002"
+        ]
+      }
+    },
+    "replace_new_puzzle": {
+      "schema_version": 1,
+      "entry_level_id": "level_001",
+      "available_level_ids": [
+        "level_001",
+        "level_002_new",
+        "level_003"
+      ],
+      "retired_level_ids": [
+        "level_002"
+      ],
+      "prior_unlocks": {
+        "level_002_new": [
+          "level_001"
+        ],
+        "level_003": [
+          "level_002"
+        ]
+      }
+    },
+    "nav_retired": {
+      "schema_version": 1,
+      "entry_level_id": "level_001",
+      "available_level_ids": [
+        "level_001",
+        "level_002"
+      ],
+      "retired_level_ids": [
+        "level_000_old"
+      ],
+      "prior_unlocks": {
+        "level_002": [
+          "level_000_old"
+        ]
+      }
+    }
+  },
+  "invalid_catalogs": [
+    {
+      "name": "unknown_retired_ids",
+      "expected_error": "INVALID_CATALOG_FIELDS",
+      "data": {
+        "schema_version": 1,
+        "entry_level_id": "level_001",
+        "available_level_ids": ["level_001"],
+        "retired_ids": ["level_000_old"]
+      }
+    },
+    {
+      "name": "unknown_replacements",
+      "expected_error": "INVALID_CATALOG_FIELDS",
+      "data": {
+        "schema_version": 1,
+        "entry_level_id": "level_001",
+        "available_level_ids": ["level_001"],
+        "replacements": {"level_000_old": "level_001"}
+      }
+    },
+    {
+      "name": "unknown_prior_unlock_ids",
+      "expected_error": "INVALID_CATALOG_FIELDS",
+      "data": {
+        "schema_version": 1,
+        "entry_level_id": "level_001",
+        "available_level_ids": ["level_001"],
+        "prior_unlock_ids": {"level_001": ["level_000_old"]}
+      }
+    },
+    {
+      "name": "unknown_extra_key",
+      "expected_error": "INVALID_CATALOG_FIELDS",
+      "data": {
+        "schema_version": 1,
+        "entry_level_id": "level_001",
+        "available_level_ids": ["level_001"],
+        "extra": true
+      }
+    },
+    {
+      "name": "schema_zero",
+      "expected_error": "INVALID_CATALOG_SCHEMA",
+      "data": {
+        "schema_version": 0,
+        "entry_level_id": "level_001",
+        "available_level_ids": ["level_001"]
+      }
+    },
+    {
+      "name": "schema_two",
+      "expected_error": "INVALID_CATALOG_SCHEMA",
+      "data": {
+        "schema_version": 2,
+        "entry_level_id": "level_001",
+        "available_level_ids": ["level_001"]
+      }
+    },
+    {
+      "name": "schema_float",
+      "expected_error": "INVALID_CATALOG_SCHEMA",
+      "data": {
+        "schema_version": 1.5,
+        "entry_level_id": "level_001",
+        "available_level_ids": ["level_001"]
+      }
+    },
+    {
+      "name": "schema_bool",
+      "expected_error": "INVALID_CATALOG_SCHEMA",
+      "data": {
+        "schema_version": true,
+        "entry_level_id": "level_001",
+        "available_level_ids": ["level_001"]
+      }
+    },
+    {
+      "name": "schema_null",
+      "expected_error": "INVALID_CATALOG_SCHEMA",
+      "data": {
+        "schema_version": null,
+        "entry_level_id": "level_001",
+        "available_level_ids": ["level_001"]
+      }
+    },
+    {
+      "name": "schema_string",
+      "expected_error": "INVALID_CATALOG_SCHEMA",
+      "data": {
+        "schema_version": "1",
+        "entry_level_id": "level_001",
+        "available_level_ids": ["level_001"]
+      }
+    },
+    {
+      "name": "schema_missing",
+      "expected_error": "INVALID_CATALOG_SCHEMA",
+      "data": {
+        "entry_level_id": "level_001",
+        "available_level_ids": ["level_001"]
+      }
+    },
+    {
+      "name": "retired_not_array",
+      "expected_error": "INVALID_RETIRED_IDS",
+      "data": {
+        "schema_version": 1,
+        "entry_level_id": "level_001",
+        "available_level_ids": ["level_001"],
+        "retired_level_ids": "level_000_old"
+      }
+    },
+    {
+      "name": "retired_bad_id",
+      "expected_error": "INVALID_RETIRED_IDS",
+      "data": {
+        "schema_version": 1,
+        "entry_level_id": "level_001",
+        "available_level_ids": ["level_001"],
+        "retired_level_ids": ["stage_001"]
+      }
+    },
+    {
+      "name": "retired_duplicate",
+      "expected_error": "INVALID_RETIRED_IDS",
+      "data": {
+        "schema_version": 1,
+        "entry_level_id": "level_001",
+        "available_level_ids": ["level_001"],
+        "retired_level_ids": ["level_009", "level_009"]
+      }
+    },
+    {
+      "name": "retired_overlap_available",
+      "expected_error": "INVALID_RETIRED_IDS",
+      "data": {
+        "schema_version": 1,
+        "entry_level_id": "level_001",
+        "available_level_ids": ["level_001", "level_002"],
+        "retired_level_ids": ["level_002"]
+      }
+    },
+    {
+      "name": "replace_not_dict",
+      "expected_error": "INVALID_LEVEL_REPLACEMENTS",
+      "data": {
+        "schema_version": 1,
+        "entry_level_id": "level_001",
+        "available_level_ids": ["level_001"],
+        "level_replacements": ["level_002"]
+      }
+    },
+    {
+      "name": "replace_overlap_retired",
+      "expected_error": "INVALID_LEVEL_REPLACEMENTS",
+      "data": {
+        "schema_version": 1,
+        "entry_level_id": "level_001",
+        "available_level_ids": ["level_001"],
+        "retired_level_ids": ["level_009"],
+        "level_replacements": {"level_009": "level_001"}
+      }
+    },
+    {
+      "name": "replace_invalid_old_id",
+      "expected_error": "INVALID_LEVEL_REPLACEMENTS",
+      "data": {
+        "schema_version": 1,
+        "entry_level_id": "level_001",
+        "available_level_ids": ["level_001"],
+        "level_replacements": {"stage_001": "level_001"}
+      }
+    },
+    {
+      "name": "replace_invalid_new_id",
+      "expected_error": "INVALID_LEVEL_REPLACEMENTS",
+      "data": {
+        "schema_version": 1,
+        "entry_level_id": "level_001",
+        "available_level_ids": ["level_001"],
+        "level_replacements": {"level_009": "stage_001"}
+      }
+    },
+    {
+      "name": "replace_self",
+      "expected_error": "INVALID_LEVEL_REPLACEMENTS",
+      "data": {
+        "schema_version": 1,
+        "entry_level_id": "level_001",
+        "available_level_ids": ["level_001"],
+        "level_replacements": {"level_009": "level_009"}
+      }
+    },
+    {
+      "name": "replace_active_old",
+      "expected_error": "INVALID_LEVEL_REPLACEMENTS",
+      "data": {
+        "schema_version": 1,
+        "entry_level_id": "level_001",
+        "available_level_ids": ["level_001", "level_002"],
+        "level_replacements": {"level_001": "level_002"}
+      }
+    },
+    {
+      "name": "replace_dangling_new",
+      "expected_error": "INVALID_LEVEL_REPLACEMENTS",
+      "data": {
+        "schema_version": 1,
+        "entry_level_id": "level_001",
+        "available_level_ids": ["level_001"],
+        "level_replacements": {"level_009": "level_404"}
+      }
+    },
+    {
+      "name": "replace_chained",
+      "expected_error": "INVALID_LEVEL_REPLACEMENTS",
+      "data": {
+        "schema_version": 1,
+        "entry_level_id": "level_001",
+        "available_level_ids": ["level_001", "level_002", "level_003"],
+        "level_replacements": {
+          "level_009": "level_002",
+          "level_002": "level_003"
+        }
+      }
+    },
+    {
+      "name": "prior_not_dict",
+      "expected_error": "INVALID_PRIOR_UNLOCKS",
+      "data": {
+        "schema_version": 1,
+        "entry_level_id": "level_001",
+        "available_level_ids": ["level_001", "level_002"],
+        "prior_unlocks": ["level_001"]
+      }
+    },
+    {
+      "name": "prior_target_unknown",
+      "expected_error": "INVALID_PRIOR_UNLOCKS",
+      "data": {
+        "schema_version": 1,
+        "entry_level_id": "level_001",
+        "available_level_ids": ["level_001", "level_002"],
+        "prior_unlocks": {"level_404": ["level_001"]}
+      }
+    },
+    {
+      "name": "prior_target_retired",
+      "expected_error": "INVALID_PRIOR_UNLOCKS",
+      "data": {
+        "schema_version": 1,
+        "entry_level_id": "level_001",
+        "available_level_ids": ["level_001", "level_002"],
+        "retired_level_ids": ["level_009"],
+        "prior_unlocks": {"level_009": ["level_001"]}
+      }
+    },
+    {
+      "name": "prior_bad_value_type",
+      "expected_error": "INVALID_PRIOR_UNLOCKS",
+      "data": {
+        "schema_version": 1,
+        "entry_level_id": "level_001",
+        "available_level_ids": ["level_001", "level_002"],
+        "prior_unlocks": {"level_002": 123}
+      }
+    },
+    {
+      "name": "prior_empty_array",
+      "expected_error": "INVALID_PRIOR_UNLOCKS",
+      "data": {
+        "schema_version": 1,
+        "entry_level_id": "level_001",
+        "available_level_ids": ["level_001", "level_002"],
+        "prior_unlocks": {"level_002": []}
+      }
+    },
+    {
+      "name": "prior_duplicate_prereq",
+      "expected_error": "INVALID_PRIOR_UNLOCKS",
+      "data": {
+        "schema_version": 1,
+        "entry_level_id": "level_001",
+        "available_level_ids": ["level_001", "level_002"],
+        "prior_unlocks": {"level_002": ["level_001", "level_001"]}
+      }
+    },
+    {
+      "name": "prior_self_prereq",
+      "expected_error": "INVALID_PRIOR_UNLOCKS",
+      "data": {
+        "schema_version": 1,
+        "entry_level_id": "level_001",
+        "available_level_ids": ["level_001", "level_002"],
+        "prior_unlocks": {"level_002": ["level_002"]}
+      }
+    },
+    {
+      "name": "prior_unknown_prereq",
+      "expected_error": "INVALID_PRIOR_UNLOCKS",
+      "data": {
+        "schema_version": 1,
+        "entry_level_id": "level_001",
+        "available_level_ids": ["level_001", "level_002"],
+        "prior_unlocks": {"level_002": ["level_404"]}
+      }
+    },
+    {
+      "name": "prior_bad_prereq_id",
+      "expected_error": "INVALID_PRIOR_UNLOCKS",
+      "data": {
+        "schema_version": 1,
+        "entry_level_id": "level_001",
+        "available_level_ids": ["level_001", "level_002"],
+        "prior_unlocks": {"level_002": ["stage_001"]}
+      }
+    }
+  ],
+  "saves": {
+    "v1_replace_and_retired": {
+      "save_schema_version": 1,
+      "sequence": 4,
+      "completed": {
+        "level_000_old": {"stars": 1, "best_moves": 7},
+        "level_002": {"stars": 1, "best_moves": 5}
+      },
+      "active": {
+        "level_id": "level_002",
+        "content_version": 1,
+        "move_count": 3,
+        "tubes": [[0, 1], [1, 0], [], []]
+      }
+    },
+    "v1_retired_new_puzzle": {
+      "save_schema_version": 1,
+      "sequence": 1,
+      "completed": {
+        "level_001": {"stars": 1, "best_moves": 4},
+        "level_002": {"stars": 1, "best_moves": 6}
+      },
+      "active": {}
+    },
+    "v2_forged_replaced_unlock": {
+      "save_schema_version": 2,
+      "sequence": 1,
+      "completed": {},
+      "prior_unlocked_ids": ["level_001", "level_002"],
+      "intended_level_id": "level_002"
+    },
+    "v2_earned_replaced_compat": {
+      "save_schema_version": 2,
+      "sequence": 1,
+      "completed": {
+        "level_002": {"stars": 1, "best_moves": 5}
+      },
+      "prior_unlocked_ids": ["level_001", "level_002"],
+      "intended_level_id": "level_002"
+    },
+    "v2_purely_retired_prior_compat": {
+      "save_schema_version": 2,
+      "sequence": 1,
+      "completed": {
+        "level_000_old": {"stars": 1, "best_moves": 7}
+      },
+      "prior_unlocked_ids": ["level_000_old", "level_001"],
+      "intended_level_id": "level_003"
+    },
+    "v2_forged_prior_unlocks": {
+      "save_schema_version": 2,
+      "sequence": 1,
+      "completed": {},
+      "prior_unlocked_ids": ["level_001", "level_004"],
+      "intended_level_id": "level_001"
+    },
+    "v2_save_meta_injection_cases": [
+      {
+        "save_schema_version": 2,
+        "sequence": 1,
+        "completed": {"level_001": {"stars": 1, "best_moves": 3}},
+        "prior_unlocked_ids": ["level_001", "level_002_v2"],
+        "intended_level_id": "level_001",
+        "retired_level_ids": ["level_999_forged"]
+      },
+      {
+        "save_schema_version": 2,
+        "sequence": 1,
+        "completed": {"level_001": {"stars": 1, "best_moves": 3}},
+        "prior_unlocked_ids": ["level_001", "level_002_v2"],
+        "intended_level_id": "level_001",
+        "level_replacements": {"level_999_forged": "level_004"}
+      },
+      {
+        "save_schema_version": 2,
+        "sequence": 1,
+        "completed": {"level_001": {"stars": 1, "best_moves": 3}},
+        "prior_unlocked_ids": ["level_001", "level_002_v2"],
+        "intended_level_id": "level_001",
+        "prior_unlocks": {"level_004": ["level_001"]}
+      },
+      {
+        "save_schema_version": 2,
+        "sequence": 1,
+        "completed": {"level_001": {"stars": 1, "best_moves": 3}},
+        "prior_unlocked_ids": ["level_001", "level_002_v2"],
+        "intended_level_id": "level_001",
+        "extra_field": "untrusted"
+      }
+    ]
+  }
+}
